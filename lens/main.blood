@@ -1,0 +1,33 @@
+namespace lens
+
+@export("anchor")
+pub fn anchor(center: f64, focus: f64, scale: f64) -> f64 {
+    focus + (center - focus) / scale
+}
+
+@export("local")
+pub fn local(point: f64, origin: f64, width: f64) -> f64 {
+    (point - origin) * 1600.0 / width
+}
+
+@export("outer")
+pub fn outer(point: f64, origin: f64, width: f64) -> f64 {
+    origin + point * width / 1600.0
+}
+
+@export("visible")
+pub fn visible(x: f64, y: f64, w: f64, h: f64, sw: f64, sh: f64) -> bool {
+    x + w >= 0.0 && y + h >= 0.0 && x - w <= sw && y - h <= sh
+}
+
+pub fn main() {}
+
+test "cursor remains stationary" {
+    assert anchor(40.0, 80.0, 2.0) == 60.0
+}
+test "portal round trip" {
+    assert outer(local(95.0, 90.0, 10.0), 90.0, 10.0) == 95.0
+}
+test "cull only beyond viewport" {
+    assert visible(110.0, 10.0, 11.0, 5.0, 100.0, 40.0)
+}

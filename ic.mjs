@@ -1,0 +1,44 @@
+#!/usr/bin/env node
+import {readFile,writeFile} from 'node:fs/promises'
+import {add,stroke} from './public/core.js'
+import {createInterface} from 'node:readline'
+const [cmd='help',...a]=process.argv.slice(2)
+const url='http://127.0.0.1:'+(process.env.PORT||4178)+'/api/'
+const actor=process.env.IC_ACTOR||'cli'
+const log=v=>console.log(JSON.stringify(v))
+async function check(r){if(!r.ok)throw Error((await r.json()).error||r.statusText);return r}
+async function get(k){return (await check(await fetch(url+k))).json()}
+let token
+async function post(k,data){
+ token??=(await get('session')).token
+ const binary=data instanceof Uint8Array
+ return (await check(await fetch(url+k,{method:'POST',headers:{'x-canvas-token':token,'Content-Type':binary?'application/octet-stream':'application/json'},body:binary?data:JSON.stringify(data)}))).json()
+}
+async function commit(ops,note=cmd,base){
+ const {event}=await post('ops',{actor,ops,note,base})
+ log({rev:event.rev,ids:event.changes.map(o=>o.id)})
+}
+try{
+ switch(cmd){
+ case 'view':case 'state':case 'health':case 'graph':case 'history':case 'lab':log(await get(cmd));break
+ case 'see':{const file=a[0]||'viewport.jpg';await writeFile(file,new Uint8Array(await(await check(await fetch(url+'frame'))).arrayBuffer()));log({file,view:await get('view')});break}
+ case 'go':log(await post('go',{id:a[0],camera:a.length>=4?{x:+a[1],y:+a[2],z:+a[3]}:undefined}));break
+ case 'add':await commit([add(a[0],a[1],a[2],JSON.parse(a[3]||'{}'))]);break
+ case 'draw':await commit([stroke(a[0],JSON.parse(a[1]),a[2]||'#fa6335',Number(a[3]||5))]);break
+ case 'image':{const {src}=await post('asset',await readFile(a[1]));await commit([add(a[0],'image','Image',{src,...JSON.parse(a[2]||'{}')})]);break}
+ case 'set':await commit([{op:'set',id:a[0],data:JSON.parse(a[1]),...(a[2]?{ifVersion:Number(a[2])}:{})}]);break
+ case 'batch':{const b=JSON.parse(await readFile(a[0],'utf8'));await commit(b.ops||b,b.note,b.base);break}
+ case 'stream':for await(const line of createInterface({input:process.stdin})){if(!line.trim())continue;const m=JSON.parse(line);await commit(m.ops||(Array.isArray(m)?m:[m]),m.note,m.base)}break
+ case 'watch':{const r=await check(await fetch(url+'events'));for await(const chunk of r.body)process.stdout.write(chunk);break}
+ default:console.log(`Infinite Canvas   ·   ic <command>
+view | see [output.jpg] | state | graph | history | health | lab | watch
+go ID [X Y Z]                  fly all live viewers
+add PARENT KIND NAME [JSON]    insert object
+draw PARENT POINTS [HEX SIZE]  draw a polyline
+image PARENT FILE [JSON]       insert a raster asset
+set ID JSON [VERSION]          patch only if unchanged
+batch FILE                     apply one atomic array or {ops,base,note}
+stream                         read JSON lines on stdin, ACK each revision
+Set IC_ACTOR and PORT per client. Server defaults to loopback port 4178.`)
+ }
+}catch(e){console.error(e.message==='fetch failed'?'Start the studio with npm start.':e.message);process.exitCode=1}

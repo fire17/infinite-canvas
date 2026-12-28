@@ -1,0 +1,55 @@
+name: Studio
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run pack
+      - name: Browser scenarios
+        if: runner.os == 'Linux'
+        run: |
+          node test/offline.mjs
+          npm run e2e
+      - name: Linux shell
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libwebkit2gtk-4.1-dev
+          mkdir -p build/linux
+          cp build/assets/index.html build/linux
+          cc native/linux/studio.c -o build/linux/studio $(pkg-config --cflags --libs webkit2gtk-4.1)
+          tar czf build/InfiniteCanvas-linux.tgz -C build/linux .
+      - name: Apple shells
+        if: runner.os == 'macOS'
+        run: |
+          npm run mac
+          ditto -c -k --keepParent "build/Infinite Canvas.app" build/InfiniteCanvas-mac.zip
+          which xcodegen || brew install xcodegen
+          cd native/apple
+          xcodegen generate
+          xcodebuild -quiet -project InfiniteCanvas.xcodeproj -scheme InfiniteCanvas -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - name: Windows shell
+        if: runner.os == 'Windows'
+        run: |
+          dotnet publish native/windows/Studio.csproj -c Release -r win-x64 --self-contained false -o build/windows
+          Compress-Archive build/windows/* build/InfiniteCanvas-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-${{ runner.os }}
+          path: |
+            build/InfiniteCanvas-*.zip
+            build/InfiniteCanvas-linux.tgz

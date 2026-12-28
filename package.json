@@ -1,0 +1,29 @@
+{
+  "name": "infinite-canvas-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "bin": {
+    "ic": "./ic.mjs"
+  },
+  "scripts": {
+    "start": "node server/start.mjs",
+    "test": "node --test test/*.test.mjs",
+    "build": "node scripts/build.mjs",
+    "e2e": "node test/browser.mjs",
+    "bench": "node test/bench.mjs",
+    "pack": "node scripts/pack.mjs",
+    "mac": "bash native/apple/mac.sh",
+    "android": "bash native/android/build.sh"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "lucide-static": "1.96.0",
+    "playwright-core": "1.66.1",
+    "prettier": "3.7.4"
+  }
+}
