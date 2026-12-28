@@ -1,3 +1,4 @@
+import { buildMind } from './neural.js'
 import { Graph, math } from './core.js'
 export const actor = 'studio-' + crypto.randomUUID().slice(0, 8)
 export const app = {
@@ -77,6 +78,10 @@ export async function connect() {
         fetching = false
       }
     }
+    sse.addEventListener('research', sync)
+    sse.addEventListener('researchError', () =>
+      app.notify('Refresh failed · keeping the last verified snapshot')
+    )
     sse.onopen = () => {
       if (app.offline) sync()
       app.offline = false
@@ -115,19 +120,34 @@ export async function connect() {
     })
     sse.addEventListener('go', (e) => {
       const g = JSON.parse(e.data)
-      app.fly(g.id, g.camera)
+      app.fly(g.id, g.camera, false, g.chain)
     })
   } else {
+    const vector = globalThis.IC_MODULES && new URLSearchParams(location.search).has('mind')
+    if (vector) app.session.research = true
     db = await new Promise((resolve, reject) => {
       const r = indexedDB.open(
-        location.search.includes('legacy=1') ? 'infinite-canvas' : 'infinite-canvas-astral',
+        vector
+          ? 'infinite-canvas-sources'
+          : location.search.includes('legacy=1')
+            ? 'infinite-canvas'
+            : 'infinite-canvas-astral',
         1
       )
       r.onupgradeneeded = () => r.result.createObjectStore('world')
       r.onsuccess = () => resolve(r.result)
       r.onerror = () => reject(r.error)
     })
-    app.graph = new Graph(await local('readonly', 'state'))
+    const saved = await local('readonly', 'state')
+    if (vector) {
+      const data = buildMind(globalThis.IC_MODULES)
+      const annotations = saved?.nodes.filter((n) => !n.generated) || []
+      const ids = new Set([...data.nodes, ...annotations].map((n) => n.id))
+      for (const n of annotations) if (!ids.has(n.parent)) n.parent = 'sea'
+      data.nodes.push(...annotations)
+      data.rev = saved?.rev || 0
+      app.graph = new Graph(data)
+    } else app.graph = new Graph(saved)
   }
   app.ready = true
 }
@@ -142,11 +162,30 @@ function edit(ops, note, history, target) {
         app.graph = new Graph(await get('state'))
       }
     } else {
+      if (
+        app.session.research &&
+        ops.some(
+          (op) =>
+            app.graph.get(op.id)?.generated ||
+            op.data?.generated ||
+            ['thought', 'gateway'].includes(op.data?.kind)
+        )
+      )
+        throw Error('Read-only source. Add a layer instead.')
       res = app.graph.transact(ops)
       try {
         await local('readwrite', 'state', app.graph.snapshot())
       } catch (e) {
-        app.graph = new Graph(await local('readonly', 'state'))
+        const saved = await local('readonly', 'state')
+        if (vector) {
+          const data = buildMind(globalThis.IC_MODULES)
+          const annotations = saved?.nodes.filter((n) => !n.generated) || []
+          const ids = new Set([...data.nodes, ...annotations].map((n) => n.id))
+          for (const n of annotations) if (!ids.has(n.parent)) n.parent = 'sea'
+          data.nodes.push(...annotations)
+          data.rev = saved?.rev || 0
+          app.graph = new Graph(data)
+        } else app.graph = new Graph(saved)
         app.changed()
         throw e
       }

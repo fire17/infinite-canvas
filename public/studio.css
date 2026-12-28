@@ -799,3 +799,281 @@ dialog.map p {
     left: 8px;
   }
 }
+.mind {
+  --blue: #7658de;
+  --soft: #ece8fd;
+  --edge: 18px;
+  background: #080b16;
+}
+.mind #hud .bar,
+.mind #unfocus.bar {
+  background: #101322f5;
+  border: 1px solid #b3a4f43b;
+  box-shadow: 0 6px 26px #03051355;
+}
+.mind #hud .blue,
+.mind #hud .tools button.active,
+.mind #hud .tools button.active:hover {
+  color: #fff;
+  background: #7054d6;
+}
+.mind #hud button.blue:hover {
+  background: #8765f1;
+}
+.mind #hud .ask button:first-child,
+.mind .tour svg,
+.mind .crumb svg {
+  color: #b29aff;
+}
+.mind .brand img {
+  filter: hue-rotate(35deg) brightness(1.45);
+}
+#lensInfo {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--edge) + 53px);
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+#lensInfo button {
+  max-width: 400px;
+  display: flex;
+  color: #b9c7dc;
+  font-size: 11.5px;
+  background: #101322f5;
+  border: 1px solid #8981b437;
+  border-radius: 18px;
+  height: 27px;
+  padding: 0 11px;
+  font-weight: 500;
+}
+#lensInfo span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#lensInfo b {
+  background: #73e3c2;
+  border-radius: 100%;
+  width: 6px;
+  height: 6px;
+  box-shadow: 0 0 8px #59f3cd;
+}
+#lensInfo svg {
+  width: 13px;
+}
+.mind #panel {
+  width: min(370px, 100vw - 28px);
+}
+.statLine {
+  display: flex;
+  gap: 9px;
+  padding: 14px 0;
+}
+.statLine div {
+  flex: 1;
+  font-size: 12px;
+  color: #585b76;
+  background: #f0eefc;
+  border-radius: 12px;
+  padding: 9px 11px;
+}
+.statLine strong {
+  display: block;
+  color: #302355;
+  font-size: 20px;
+}
+.itemLine,
+.ancestors {
+  display: flex;
+  align-items: center;
+}
+.ancestors {
+  flex-wrap: wrap;
+  gap: 2px;
+  color: #6359b1;
+  margin: 7px 0 12px;
+}
+.ancestors button {
+  padding: 0 5px;
+  height: 25px;
+  font-size: 12px;
+}
+.itemLine {
+  justify-content: space-between;
+  min-width: 0;
+  border-bottom: 1px solid #090e2510;
+  gap: 3px;
+}
+.itemLine .result {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 54px;
+  justify-content: flex-start;
+  height: auto;
+  padding: 9px 4px;
+  text-align: start;
+}
+.result i {
+  background: var(--tone);
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #12094d1f;
+}
+.result > div {
+  flex: 1;
+  overflow: hidden;
+}
+.result strong,
+.result small {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.result small,
+.mind article small {
+  color: #646c80;
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.mind article p {
+  font-size: 15px;
+  line-height: 1.6;
+  color: #2e394e;
+}
+.mind article .origin {
+  font-size: 12px;
+  color: #6d55ae;
+}
+.mind article h2 {
+  font-size: 21px;
+  margin: 10px 0 7px;
+}
+@media (max-width: 760px) {
+  #lensInfo {
+    top: 118px;
+  }
+  #lensInfo button {
+    max-width: 72vw;
+  }
+  .mind {
+    --edge: 10px;
+  }
+}
+@media (max-height: 620px) {
+  #lensInfo {
+    display: none;
+  }
+}
+dialog.rootView {
+  margin: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  color: #e7eafa;
+  background: #080b16;
+  overflow: hidden;
+  padding: 0;
+}
+.rootView form > .spread {
+  position: absolute;
+  left: 24px;
+  top: 22px;
+  right: 24px;
+  z-index: 3;
+}
+.rootView button {
+  background: #11162b;
+  border: 1px solid #60658d80;
+  padding: 0 15px;
+  color: white;
+}
+.rootView button:hover:enabled {
+  background: #282443;
+}
+#tunnel {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  touch-action: none;
+  cursor: crosshair;
+}
+#forward,
+.rootView .deck {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+#forward {
+  top: 27px;
+  pointer-events: none;
+}
+#current {
+  font-size: 22px;
+  margin: 6px 0;
+}
+#position {
+  color: #a298ed;
+  font:
+    600 11px ui-monospace,
+    monospace;
+  letter-spacing: 2px;
+  white-space: pre;
+}
+#tip3d {
+  font-size: 12.5px;
+  color: #c5c5e2;
+}
+.rootView .deck {
+  bottom: 30px;
+  display: flex;
+  gap: 9px;
+}
+.rootView .deck button.blue {
+  background: #7a5dea;
+}
+@media (max-width: 700px) {
+  #tip3d,
+  .rootView .spread h2 {
+    display: none;
+  }
+  .rootView .deck button {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+  .rootView .deck svg {
+    display: none;
+  }
+}
+.splitBar {
+  display: flex;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: 8px;
+  height: 8px;
+  margin: 14px 0 9px;
+}
+.legend {
+  display: flex;
+  gap: 7px 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.legend span {
+  font-size: 12px;
+  color: #47536d;
+}
+.legend b {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 6px;
+}

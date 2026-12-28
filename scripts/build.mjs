@@ -1,10 +1,14 @@
+import { modules } from './modules.mjs'
 import { cp, rm, readdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 await rm('dist', { recursive: true, force: true })
 await cp('public', 'dist', { recursive: true })
 await writeFile(
   'dist/connection.js',
-  'globalThis.IC_STATIC=true;\n' + (await readFile('dist/connection.js', 'utf8'))
+  'globalThis.IC_STATIC=true;globalThis.IC_MODULES=' +
+    JSON.stringify(await modules()) +
+    ';\n' +
+    (await readFile('dist/connection.js', 'utf8'))
 )
 const files = (await readdir('dist', { recursive: true, withFileTypes: true }))
   .filter((d) => d.isFile())

@@ -1,3 +1,5 @@
+import { trace, searchMind, follow, routeOf } from '../public/paths.js'
+import { compose, readResearch } from './research.mjs'
 import { progress } from './routes.mjs'
 import http from 'node:http'
 import fs from 'node:fs/promises'
@@ -14,9 +16,18 @@ const storage = path.resolve(
   process.env.IC_HOME || fileURLToPath(new URL('../.RSI/local/', import.meta.url))
 )
 const port = Number(process.env.PORT || 4178)
+const research = !!(
+  process.env.IC_RESEARCH_ADAPTER ||
+  process.env.IC_MODULES ||
+  process.env.IC_PROJECTION
+)
+if (research && !process.env.IC_HOME) throw Error('Specify an isolated IC_HOME for local research')
+let snapshot = research ? await readResearch() : null
+let refreshed = Date.now()
+
 const token = randomBytes(24).toString('hex')
 await fs.mkdir(storage, { recursive: true, mode: 0o700 })
-const db = new DatabaseSync(path.join(storage, 'canvas.sqlite'))
+const db = new DatabaseSync(path.join(storage, research ? 'annotations.sqlite' : 'canvas.sqlite'))
 db.exec(
   'PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS nodes (id TEXT PRIMARY KEY, body TEXT); CREATE TABLE IF NOT EXISTS log (rev INTEGER PRIMARY KEY, time TEXT, actor TEXT, note TEXT, changes TEXT)'
 )
@@ -26,18 +37,25 @@ const put = db.prepare(
   drop = db.prepare('DELETE FROM nodes WHERE id=?'),
   log = db.prepare('INSERT INTO log VALUES (?,?,?,?,?)')
 const rev = db.prepare('SELECT max(rev) AS rev FROM log').get().rev || 0
-const graph = new Graph(
-  rev
-    ? {
-        rev,
-        nodes: db
-          .prepare('SELECT body FROM nodes')
-          .all()
-          .map((r) => JSON.parse(r.body)),
-      }
-    : undefined
-)
-if (!rev) {
+const localRows = () =>
+  db
+    .prepare('SELECT body FROM nodes')
+    .all()
+    .map((r) => JSON.parse(r.body))
+let graph = research
+  ? compose(snapshot.seed, localRows(), rev)
+  : new Graph(
+      rev
+        ? {
+            rev,
+            nodes: db
+              .prepare('SELECT body FROM nodes')
+              .all()
+              .map((r) => JSON.parse(r.body)),
+          }
+        : undefined
+    )
+if (!rev && !research) {
   db.exec('BEGIN; DELETE FROM nodes')
   for (const n of graph.nodes.values()) put.run(n.id, JSON.stringify(n))
   db.exec('COMMIT')
@@ -53,6 +71,34 @@ function emit(type, payload) {
     else p.write(wire)
   }
 }
+let refreshing
+async function refreshResearch() {
+  if (refreshing) return refreshing
+  refreshing = readResearch()
+    .then((next) => {
+      const changed = next.digest !== snapshot.digest
+      if (changed) {
+        // Use the latest annotations after the asynchronous reader has finished.
+        graph = compose(next.seed, localRows(), graph.rev)
+        snapshot = next
+        emit('research', { updated: Date.now() })
+      }
+      refreshed = Date.now()
+      return { changed, refreshed }
+    })
+    .finally(() => {
+      refreshing = null
+    })
+  return refreshing
+}
+if (research)
+  setInterval(() => {
+    if (peers.size)
+      refreshResearch().catch(() => {
+        errors++
+        emit('researchError', {})
+      })
+  }, 60000).unref()
 const routes = progress(db, emit)
 setInterval(() => emit('beat', graph.rev), 15000).unref()
 const types = {
@@ -119,8 +165,44 @@ async function handle(req, res) {
   )
     return send({ error: 'Local clients only' }, 403)
   if (req.method === 'GET') {
-    if (p === '/api/session') return send({ token, ...capabilities() })
+    if (p === '/api/session')
+      return send({ token, research, refreshed, ...(research ? {} : capabilities()) })
     if (p === '/api/state') return send(graph.snapshot())
+    if (p === '/api/research' && research) {
+      const key = url.searchParams.get('id') || 'sea',
+        target = url.searchParams.get('target')
+      const current = graph.get(key)
+      if (!current) return send({ error: 'Unknown branch' }, 404)
+      const brief = ({ id, name, kind, value }) => ({
+        id,
+        name,
+        kind,
+        tag: value?.tag,
+        source: value?.source,
+        state: value?.state,
+        date: value?.date,
+        detail: value?.detail,
+        target: value?.target,
+      })
+      if (url.searchParams.has('q'))
+        return send(
+          searchMind(graph, url.searchParams.get('q').slice(0, 200)).slice(0, 100).map(brief)
+        )
+      if (target) {
+        const here = lastView?.space === key ? lastView : { space: key }
+        return send({
+          nodes: trace(graph, key, target).map((id) => brief(graph.get(id))),
+          route: follow(graph, here, target),
+        })
+      }
+      return send({
+        node: brief(current),
+        stats: current.value?.counts,
+        children: graph.children(key).map(brief),
+        links: current.value?.links,
+        refreshed,
+      })
+    }
     if (p === '/api/health')
       return send({
         rev: graph.rev,
@@ -196,6 +278,16 @@ async function handle(req, res) {
       return serve(path.join(web, f), types[path.extname(f)])
   } else if (req.method === 'POST') {
     if (req.headers['x-canvas-token'] !== token) return send({ error: 'Session expired' }, 403)
+    if (p === '/api/research/refresh' && research) {
+      try {
+        return send(await refreshResearch())
+      } catch {
+        errors++
+        return send({ error: 'Refresh failed. The previous snapshot is still available.' }, 503)
+      }
+    }
+    if (research && p === '/api/agent')
+      return send({ error: 'External inference is off for local research' }, 403)
     if (p === '/api/asset') return send({ src: await asset(await body(req, 20e6)) })
     if (p === '/api/frame') {
       lastFrame = await body(req, 2e6)
@@ -233,6 +325,14 @@ async function handle(req, res) {
       const actor = String(data.actor || 'agent').slice(0, 64),
         note = String(data.note || 'Edit').slice(0, 200)
       if ('base' in data) ensure(data.base === graph.rev, 'Conflict on revision')
+      if (research)
+        for (const op of data.ops)
+          ensure(
+            !graph.get(op.id)?.generated &&
+              !op.data?.generated &&
+              !['gateway', 'thought'].includes(op.data?.kind),
+            'Annotate the read-only research with a new layer'
+          )
       const result = graph.transact(data.ops, ({ rev, changes }) => {
         db.exec('BEGIN IMMEDIATE')
         try {
@@ -262,6 +362,15 @@ async function handle(req, res) {
         graph.get(data.id) && (!data.camera || validCamera(data.camera)),
         'Unknown destination'
       )
+      if (data.chain != null) {
+        ensure(research && Array.isArray(data.chain) && data.chain.length < 10000, 'Invalid path')
+        const path = routeOf(graph, { space: data.id, chain: data.chain })
+        ensure(
+          path.length === data.chain.length + 1 &&
+            path.slice(1).every((n, i) => (n.via || n.id) === data.chain[i]),
+          'Broken path'
+        )
+      }
       emit('go', data)
       return send({ viewers: peers.size })
     }

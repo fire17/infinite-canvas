@@ -90,3 +90,19 @@ A route instrument uses step 0–4 for Discover, Plan, Build, Review and Ship. I
 To lay out illustrations, use the sheet and cell keys from public/lab.js. A station, sprite or lens may have its own children. Its width always spans 1,600 internal units. Hero artwork and neighboring objects remain fixed while the camera changes scale. The 3D overview shows major destinations and the active branch. The app directory includes every instrument.
 
 A monitor is a second view of an instrument. Its value.target is the node ID of an app. The twelve rooms under crew each contain a separate terminal with a monitor. Actions on that screen are committed against the original app. Removing the target leaves a disconnected screen. Importing a canvas remaps internal monitor references.
+
+## Research board
+
+Start with `npm run mind`. Set `PORT=4179` for the CLI. The studio checks user-selected data locally. The [vector board guide](MIND.md) describes how to connect a source.
+
+| Method | Path | CLI | Response or effect |
+| --- | --- | --- | --- |
+| GET | /api/research?q=QUERY | find QUERY | Up to 100 matching records |
+| GET | /api/research?id=ID | inside ID | Record, child list, counts, outgoing and incoming references, refresh timestamp |
+| GET | /api/research?id=FROM&target=TO | trace FROM TO | Shortest connected path and a replayable placement route |
+| POST | /api/go | follow FROM TO | Send the returned route to connected viewers |
+| POST | /api/research/refresh | refresh | Re-read the source and report whether it changed |
+
+A route holds `id` and `chain`. Each chain item is the ID of a placement under the previous destination, starting at the root. The final placement must resolve to the supplied ID. A disconnected route is null. The view includes the placement chain so the client can return through the same gateway.
+
+Source-derived nodes reject edits. Add a new node to the destination's ID to annotate it. Local refresh uses the same edit revision until the next explicit edit. Subscribe to the `research` event for a changed projection, then read the current state again. A `researchError` event signals an automatic refresh failure.

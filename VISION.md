@@ -15,3 +15,11 @@ You know how we have agents that can draw in real time on the screen? Basically,
 > this is not seamless - its not supposed to be faded in but actually with transparent background and many many many small ones rather then a few background screens - needs to be without transitions besides zooms, unless we do animations or something - no fade transitions - see the original video again - everything is seamless as if it was always in the right place - also i want something artistic that is also connected to our cosmic astral cooperative lab - with everything that we are working on - this could be connected to our real data later - lets moc it with some data - like many mini apps and dashboards in a magical ui that can update magically and in realtime
 
 The canvas should reward looking closer. A village is already inside the telescope before the journey starts. Every miniature is a real layer. Crossing a level must preserve the image. The first cooperative uses synthetic readings and public project names. Data adapters can later replace individual feeds.
+
+## A research whiteboard at every scale
+
+Keep free drawing, selection, nested user spaces and agent actions available on the same surface as research. A stroke or a letter must stay sharp on its own. A small object can contain an actual workspace. Travel through it by changing the camera, without a crossfade, a background swap or a forced change of application.
+
+Use the reference film to study where the next destination sits inside the previous one. In the research workspace, the destination is a related project, finding, verification task or another piece of evidence. Keep the location of that destination stable as it grows. A separate perspective navigator should branch forward and land at the same address on the board.
+
+Connect to dated local projections with provenance, while retaining the open-source ability to attach other data. Personal annotations have independent storage. Users and agents should be able to discover what a relationship means, travel through it, draw and return by the same route. Keep private sources out of public artifacts.

@@ -12,6 +12,8 @@
   },
   "scripts": {
     "start": "node server/start.mjs",
+    "mind": "node scripts/mind.mjs",
+    "mind:test": "node test/mind-browser.mjs",
     "test": "node --test test/*.test.mjs",
     "build": "node scripts/build.mjs",
     "e2e": "node test/browser.mjs",

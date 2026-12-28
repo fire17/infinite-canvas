@@ -1,7 +1,7 @@
 import { add, stroke, clamp } from './core.js'
 import { app, commit } from './connection.js'
 import { canvas, content, view, point, pixel, size, invalidate, portal } from './paint.js'
-import { interrupt, zoom, fly } from './navigation.js'
+import { interrupt, zoom, fly, enter, settlePan } from './navigation.js'
 import { $, btn, icon, askName, toast } from './ui.js'
 export const tool = {
   name: 'hand',
@@ -105,7 +105,8 @@ function hit(p) {
     .slice()
     .reverse()
     .find((n) => {
-      if (n.locked) return false
+      if (n.locked && (!n.generated || tool.name !== 'hand')) return false
+      if (n.generated && Math.hypot(p.x - n.x, p.y - n.y) > n.w * 0.5) return false
       const dx = p.x - n.x,
         dy = p.y - n.y
       if (Math.abs(dx) > n.w / 2 + pad || Math.abs(dy) > n.h / 2 + pad) return false
@@ -218,7 +219,16 @@ export function bindInput() {
     if (mode === 'erase') drag.ids = new Set(obj ? [obj.id] : [])
   }
   canvas.onpointermove = (e) => {
-    if (!fingers.has(e.pointerId)) return
+    if (!fingers.has(e.pointerId)) {
+      if (app.session.research && tool.name === 'hand' && !drag && e.pointerType === 'mouse') {
+        const n = hit(point(e.clientX, e.clientY))
+        canvas.style.cursor = n && portal(n) ? 'zoom-in' : 'grab'
+        canvas.title = n?.generated
+          ? [n.name, n.value.tag, n.value.detail].filter(Boolean).join(' · ')
+          : ''
+      }
+      return
+    }
     const x = e.clientX,
       y = e.clientY
     fingers.set(e.pointerId, { x, y })
@@ -288,6 +298,7 @@ export function bindInput() {
     view.preview = null
     if (name === 'hand') {
       canvas.style.cursor = 'grab'
+      if (d.moved) settlePan()
       if (!d.moved) {
         const owner = app.graph.get(view.space),
           current = owner.kind === 'monitor' ? app.graph.get(owner.value?.target) : owner
@@ -299,7 +310,7 @@ export function bindInput() {
           Math.abs(p.x) > 34
         )
           app.control(current, p.x > 0 ? 1 : 0)
-        else if (obj && portal(obj)) fly(obj.id)
+        else if (obj && portal(obj)) enter(obj)
       }
     }
     if (name === 'select' && prev && obj)

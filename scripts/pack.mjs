@@ -1,3 +1,4 @@
+import { modules } from './modules.mjs'
 import { build } from 'esbuild'
 import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises'
 const code = await build({
@@ -14,6 +15,7 @@ for (const f of await readdir('public/art'))
     'data:image/webp;base64,' + (await readFile('public/art/' + f)).toString('base64')
 // Windows runners may check out text files with CRLF. Binary assets stay byte-exact.
 const source = async (name) => (await readFile('public/' + name, 'utf8')).replace(/\r\n?/g, '\n')
+const atlas = JSON.stringify(await modules())
 const html = (await source('index.html'))
   .replace(
     /<link\b[^>]*>[\s\S]*?<\/head>/,
@@ -29,6 +31,9 @@ const html = (await source('index.html'))
       '<script>globalThis.IC_DATA=' +
       JSON.stringify(embedded) +
       ';if(!crypto.randomUUID)crypto.randomUUID=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");' +
+      'globalThis.IC_MODULES=' +
+      atlas +
+      ';' +
       code.outputFiles[0].text +
       '</script>'
   )

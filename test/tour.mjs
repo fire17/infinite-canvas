@@ -9,13 +9,18 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
   page.on('pageerror', console.error)
   await page.goto('http://127.0.0.1:' + (process.env.PORT || 4178) + '/')
-  await page.waitForSelector('[data-key="light"]')
+  const research = process.env.IC_RECORD_MIND === '1'
+  await page.waitForSelector(research ? '#lensInfo button' : '[data-key="light"]')
   const saved = page.waitForEvent('download', { timeout: 65000 })
-  const stats = await page.evaluate(async () => {
+  const stats = await page.evaluate(async (research) => {
     const { canvas, preload, paint, view } = await import('./paint.js')
     const { app } = await import('./connection.js')
     const { fly } = await import('./navigation.js')
-    await Promise.all(['sea', 'light', 'rail', 'tea'].map((k) => preload(app.graph.get(k))))
+    if (!research)
+      await Promise.all(['sea', 'light', 'rail', 'tea'].map((k) => preload(app.graph.get(k))))
+    const steps = research
+      ? (await import('./mind-ui.js')).mindTrip().slice(1)
+      : ['light', 'rail', 'tea', 'cup', 'artist', 'canvas-feed', 'sea']
     const stream = canvas.captureStream(30),
       chunks = []
     const rec = new MediaRecorder(stream, {
@@ -35,7 +40,7 @@ try {
     requestAnimationFrame(sample)
     paint()
     await sleep(550)
-    for (const name of ['light', 'rail', 'tea', 'cup', 'artist', 'canvas-feed', 'sea']) {
+    for (const name of steps) {
       await fly(name, undefined, true)
       paint()
       await sleep(name === 'canvas-feed' ? 2650 : 960)
@@ -58,7 +63,7 @@ try {
       p50: ms[Math.floor(ms.length * 0.5)],
       p95: ms[Math.floor(ms.length * 0.95)],
     }
-  })
+  }, research)
   await (await saved).saveAs(resolve(process.argv[2] || 'build/tour.webm'))
   console.log(stats)
 } finally {

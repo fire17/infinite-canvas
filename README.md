@@ -2,6 +2,12 @@
 
 [Open the canvas](https://akeyo.io/infinite-canvas/) · [Downloads](https://github.com/fire17/infinite-canvas/releases) · [Agent skills](skills/README.md) · [Studio API](docs/API.md)
 
+## Vector workspace
+
+[Explore the source graph](https://akeyo.io/infinite-canvas/?mind=1) or run `npm run mind` for the local studio on port 4179. Follow an import into another module, draw on the destination and return along the same path. Press **G** for the index, **M** to navigate forward in 3D and **K** to bookmark a view. [Connect local data](docs/MIND.md) or [operate the board from an agent](skills/galactic-mind/SKILL.md).
+
+## Illustrated workspace
+
 Zoom into the brass telescope at the center of the Astral Cooperative. A whale carries a village inside its lens. On an open book sits a tiny cup containing an island, an illustrator and a working laptop. The artwork stays in place throughout the trip.
 
 [![Explore the Astral Cooperative](docs/studio.webp)](https://akeyo.io/infinite-canvas/)

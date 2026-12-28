@@ -17,6 +17,7 @@ function context() {
   return {
     space: view.space,
     camera: { ...view.camera },
+    chain: view.chain,
     width: W,
     height: H,
     topLeft: point(0, 0),
@@ -52,6 +53,10 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) shareView()
 })
 const examples = {
+  deeper: 'Forward',
+  inside: 'Connections',
+  lookup: 'Find Genie',
+  cloud: 'Open Purple Cloud',
   probe: 'Launch a probe',
   crane: 'Add a paper crane',
   flower: 'Draw a garden of flowers',
@@ -60,6 +65,13 @@ const examples = {
   space: 'Create a portal called Cloud Forest',
   chart: 'Add a live dashboard',
   code: '[{"op":"add","id":"note-1","data":{"parent":"sea","kind":"text","name":"Note","value":"Bon voyage","w":290,"h":55}}]',
+}
+function example(k) {
+  if (app.graph.get('sea')?.value?.unit === 'modules') {
+    if (k === 'lookup') return 'Find navigation.js'
+    if (k === 'cloud') return 'Trace core.js to lab.js'
+  }
+  return examples[k]
 }
 const label = {
   local: 'Local tools',
@@ -93,12 +105,16 @@ export function agentPanel() {
       (mode === 'local'
         ? '<h3>Try a local command</h3>' +
           Object.keys(examples)
-            .slice(0, 7)
-            .map((k) =>
-              btn('example:' + k, 'arrow-up-right', examples[k], examples[k], 'wide grow')
+            .filter((k) =>
+              app.session.research
+                ? !['probe', 'crane', 'flower', 'code'].includes(k)
+                : !['deeper', 'inside', 'lookup', 'cloud', 'code'].includes(k)
             )
+            .map((k) => btn('example:' + k, 'arrow-up-right', example(k), example(k), 'wide grow'))
             .join('') +
-          '<p>Local tools use built-in drawing recipes and navigation. Try “Go to Harmony Studio” or “Write Hello”.</p>'
+          (app.session.research
+            ? '<p>Try “trace A to B” with two project names, “forward”, “connections” or “write a note”. Source records are read-only. Drawings stay on this computer.</p>'
+            : '<p>Local tools use built-in drawing recipes and navigation. Try “Go to Harmony Studio” or “Write Hello”.</p>')
         : mode === 'code'
           ? '<p>Submit an array of canvas operations. Edits apply as one transaction.</p>' +
             btn('example:code', 'code-xml', 'Example', 'Load example', 'soft wide')
@@ -127,7 +143,7 @@ export function agentAction(act, arg) {
     agentPanel()
   }
   if (act === 'example') {
-    $('prompt').value = examples[arg]
+    $('prompt').value = example(arg)
     $('prompt').focus()
   }
   if (act === 'shareview') {
@@ -352,20 +368,54 @@ export async function runPrompt(text, local = false) {
         Object.assign(spot, xy)
       }
       ops = probe(parent, spot, unit, number, name)
+      if (app.session.research)
+        for (const { data } of ops)
+          if (data.sheet) {
+            delete data.sheet
+            delete data.cell
+            Object.assign(data, { kind: 'circle', color: '#ac98ff', size: data.w * 0.017 })
+          }
     } else if (engine === 'local') {
       await wait(200)
-      ops = /paper crane|origami/i.test(text)
-        ? [
-            await imageOp(
-              await (await fetch(artURL('crane'))).blob(),
-              spot,
-              parent,
-              unit,
-              'Paper crane',
-              true
-            ),
-          ]
-        : drawRecipe(text, parent, spot, unit)
+      ops =
+        app.session.research && /paper crane|origami/i.test(text)
+          ? [
+              [
+                [0, 18],
+                [-100, -55],
+                [-36, 37],
+                [0, 18],
+                [88, -56],
+                [40, 35],
+                [-36, 37],
+              ],
+              [
+                [0, 18],
+                [25, -24],
+                [46, -8],
+                [29, -10],
+                [14, 33],
+              ],
+            ].map((path) =>
+              stroke(
+                parent,
+                path.map(([x, y]) => [spot.x + x * unit, spot.y + y * unit]),
+                '#77dbfc',
+                2 * unit
+              )
+            )
+          : /paper crane|origami/i.test(text)
+            ? [
+                await imageOp(
+                  await (await fetch(artURL('crane'))).blob(),
+                  spot,
+                  parent,
+                  unit,
+                  'Paper crane',
+                  true
+                ),
+              ]
+            : drawRecipe(text, parent, spot, unit)
     } else {
       const pic = await frame(),
         base64 = await new Promise((resolve) => {

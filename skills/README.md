@@ -15,3 +15,4 @@ Open the appropriate SKILL.md in any harness that can run the CLI. For a harness
 * [feedback](feedback/SKILL.md) — Collect and review recordings explicitly submitted to a local lab.
 * [recovery](recovery/SKILL.md) — Review project memory, verify persistence and recover from interruptions.
 * [astral-lab](astral-lab/SKILL.md) — Navigate the cooperative, add instrument stations and feed a live series.
+* [galactic-mind](galactic-mind/SKILL.md) — Search the vector board, verify links, travel and annotate across references.

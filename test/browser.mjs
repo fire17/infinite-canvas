@@ -148,7 +148,15 @@ try {
       id
     )
     await page.mouse.click(p.x, p.y)
-    await page.waitForFunction(async (id) => (await import('./paint.js')).view.space === id, id)
+    // Resolve the module imports before polling. The next child needs
+    // the settled local coordinates of the newly entered parent.
+    await check(() =>
+      page.evaluate(async (key) => {
+        const { view } = await import('./paint.js')
+        const nav = await import('./navigation.js')
+        return view.space === key && !nav.flying
+      }, id)
+    )
   }
   await visitChild('room-0')
   await snap('workroom')

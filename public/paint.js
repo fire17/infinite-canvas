@@ -1,3 +1,5 @@
+import { mindGraph, isThought } from './neural.js'
+import { drawMind } from './synapse.js'
 import { plates } from './lab.js'
 import { instrument } from './instruments.js'
 import { lens, skyChart, room } from './cosmos.js'
@@ -308,6 +310,7 @@ export function content(parent) {
   return sortedLayers.get(children)
 }
 export function portal(n) {
+  if (isThought(n)) return true
   return (
     ['space', 'station', 'lens', 'app', 'monitor', 'room', 'building', 'chart'].includes(n.kind) ||
     !!app.graph.byParent.get(n.id)?.size
@@ -335,8 +338,16 @@ function bounds(graph) {
 let live = false
 export function paint() {
   queued = false
-  if (!app.ready || !cutouts.size) return
+  if (!app.ready) return
+  if (!cutouts.size && !mindGraph(app.graph)) return
   if (!app.graph.get(view.space)) view.space = 'sea'
+  if (mindGraph(app.graph)) {
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    drawMind(ctx, app.graph, view, size(), content, drawObject)
+    live = content(view.space).some((n) => n.value?.simulate || n.kind === 'building')
+    app.overlay?.()
+    return
+  }
   const path = app.graph.path(view.space)
   const cameras = new Map([[view.space, view.camera]])
   for (let i = path.length - 1; i > 0; i--) {

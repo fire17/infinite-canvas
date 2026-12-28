@@ -37,6 +37,27 @@ async function commit(ops, note = cmd, base) {
 }
 try {
   switch (cmd) {
+    case 'find':
+      log(await get('research?q=' + encodeURIComponent(a.join(' '))))
+      break
+    case 'inside':
+      log(await get('research?id=' + encodeURIComponent(a[0] || 'sea')))
+      break
+    case 'trace':
+    case 'follow': {
+      const [id, target] = a
+      if (!id || !target) throw Error('Supply source and destination IDs')
+      const result = await get('research?' + new URLSearchParams({ id, target }))
+      if (cmd === 'trace') log(result)
+      else {
+        if (!result.route) throw Error('No verified route')
+        log(await post('go', result.route))
+      }
+      break
+    }
+    case 'refresh':
+      log(await post('research/refresh', {}))
+      break
     case 'apps':
       log(
         (await get('state')).nodes
@@ -132,6 +153,9 @@ try {
     }
     default:
       console.log(`Infinite Canvas   ·   ic <command>
+find QUERY | inside [ID]       search or inspect local research
+trace FROM TO | follow FROM TO get a connection or travel along it
+refresh                        reread the local projection
 view | see [output.jpg] | state | graph | history | health | lab | watch
 route [JSON] | changes [REV]    save progress or replay edits
 apps                           list instruments and current readings
