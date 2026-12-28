@@ -102,6 +102,7 @@ export function setOption(k) {
 function hit(p) {
   const pad = 7 / (size().scale * view.camera.z)
   return content(view.space)
+    .slice()
     .reverse()
     .find((n) => {
       if (n.locked) return false
@@ -287,7 +288,19 @@ export function bindInput() {
     view.preview = null
     if (name === 'hand') {
       canvas.style.cursor = 'grab'
-      if (!d.moved && obj && portal(obj)) fly(obj.id)
+      if (!d.moved) {
+        const owner = app.graph.get(view.space),
+          current = owner.kind === 'monitor' ? app.graph.get(owner.value?.target) : owner
+        if (
+          current?.kind === 'app' &&
+          p.y >= 243 &&
+          p.y <= 391 &&
+          Math.abs(p.x) < 698 &&
+          Math.abs(p.x) > 34
+        )
+          app.control(current, p.x > 0 ? 1 : 0)
+        else if (obj && portal(obj)) fly(obj.id)
+      }
     }
     if (name === 'select' && prev && obj)
       await commit(

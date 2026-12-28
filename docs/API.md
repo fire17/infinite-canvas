@@ -71,3 +71,22 @@ Each node has an ID, a parent ID, an optional JSON value, a kind, a name and cen
 Spaces support built-in art, a local asset reference, or a blank background. Strokes have local points relative to their center and a brush width. Rectangles, circles and text use six-digit hex colors. A chart takes a bounded numeric array and an optional unit. Sample charts with simulate enabled visibly oscillate around the last number. Set simulate false and supply new values for a real feed. Building values have floors and rooms. Add room portals for details. Renderers are trusted project code. The command endpoint never evaluates user JavaScript.
 
 For an external provider run a local agent with the [skills](../skills/README.md) and the API. The built-in image adapter executes a configured `imagine` command as an argument vector. The vision adapter invokes `ask` or the executable named by IC_ASK. Neither endpoint accepts a shell command or provider credential in an edit.
+
+## Astral instruments
+
+Run `node ic.mjs apps` for instrument IDs, sources and readings. A numeric instrument takes a bounded array of finite numbers, oldest first. Each update replaces that instrument's samples. This example is suitable for a disposable studio.
+
+```sh
+node ic.mjs go app-4
+node ic.mjs feed app-4 '[122,124,128,146]'
+node ic.mjs apps
+node ic.mjs feed app-4 mock
+```
+
+For a continuous feed, send ordinary versioned set operations through the existing stream or HTTP interface. Read the current node and retain unrelated value fields. Set value.source to external, value.data to 1–8192 samples and value.hold to null. Use pulse, bars or wave for numeric measurements. The canvas samples up to 48 readings, using a stride of 1, 3 or 10. The directory reflects the latest point. The canvas displays FEED for an externally supplied series and SIMULATED for the seeded generator. These labels indicate the origin of a series, not its accuracy or freshness.
+
+A route instrument uses step 0–4 for Discover, Plan, Build, Review and Ship. Its on-canvas controls write ordinary transactions to the graph. A paused simulation stores its reference time in hold. Mock readings are computed from the clock, seed and base on each client, so idle simulations generate no database traffic. Clock drift between devices can give slightly different simulated values.
+
+To lay out illustrations, use the sheet and cell keys from public/lab.js. A station, sprite or lens may have its own children. Its width always spans 1,600 internal units. Hero artwork and neighboring objects remain fixed while the camera changes scale. The 3D overview shows major destinations and the active branch. The app directory includes every instrument.
+
+A monitor is a second view of an instrument. Its value.target is the node ID of an app. The twelve rooms under crew each contain a separate terminal with a monitor. Actions on that screen are committed against the original app. Removing the target leaves a disconnected screen. Importing a canvas remaps internal monitor references.

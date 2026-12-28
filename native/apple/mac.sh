@@ -11,8 +11,8 @@ cat >"$app/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>Infinite Canvas</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleExecutable</key><string>Studio</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>0.2.0</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>NSMicrophoneUsageDescription</key><string>Record spoken feedback with your drawing.</string>
 </dict></plist>
 PLIST

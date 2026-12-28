@@ -1,3 +1,6 @@
+import { plates } from './lab.js'
+import { instrument } from './instruments.js'
+import { lens, skyChart, room } from './cosmos.js'
 import { clamp, math, convert, validAsset } from './core.js'
 import { app } from './connection.js'
 export const canvas = document.querySelector('#canvas'),
@@ -11,14 +14,12 @@ export const view = {
   recording: false,
 }
 const cache = new Map(),
-  layer = document.createElement('canvas'),
-  mask = layer.getContext('2d')
+  cutouts = new Map()
 let W,
   H,
   ratio,
   scale,
-  queued = false,
-  last = 0
+  queued = false
 export const size = () => ({ W, H, scale, ratio })
 export const point = (x, y, c = view.camera) => ({
   x: c.x + (x - W / 2) / (scale * c.z),
@@ -48,7 +49,8 @@ export function picture(s) {
   if (img.naturalWidth) return img
 }
 export async function preload(n) {
-  const art = n?.link ? 'whale' : n?.art
+  if (n?.sheet && cutouts.has(n.sheet + n.cell)) return
+  const art = n?.sheet || n?.art || n?.src
   if (art) {
     picture(art)
     await cache
@@ -61,11 +63,9 @@ export function resize() {
   W = innerWidth
   H = innerHeight
   ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(6500000 / (W * H)))
-  scale = Math.max(W / 1600, Math.min(H / 900, W / 1230))
-  for (const el of [canvas, layer]) {
-    el.width = Math.round(W * ratio)
-    el.height = Math.round(H * ratio)
-  }
+  scale = Math.min(W / (H > W * 1.15 ? 840 : 1500), H / 870)
+  canvas.width = Math.round(W * ratio)
+  canvas.height = Math.round(H * ratio)
   invalidate()
 }
 export function invalidate() {
@@ -74,86 +74,67 @@ export function invalidate() {
     requestAnimationFrame(paint)
   }
 }
-let beacon
-function lanternDetail(g, c, s) {
-  const img = picture('beacon')
-  if (!img || c.z < 1.3) return
-  if (!beacon) {
-    beacon = document.createElement('canvas')
-    beacon.width = img.width
-    beacon.height = img.height
-    const b = beacon.getContext('2d')
-    b.drawImage(img, 0, 0)
-    b.globalCompositeOperation = 'destination-in'
-    b.scale(img.width, img.height)
-    const r = b.createRadialGradient(0.5, 0.5, 0.24, 0.5, 0.5, 0.5)
-    r.addColorStop(0, 'black')
-    r.addColorStop(1, 'transparent')
-    b.fillStyle = r
-    b.fillRect(0, 0, 1, 1)
-  }
-  const p = pixel({ x: 2, y: -212 }, c)
-  g.save()
-  g.globalAlpha = clamp((c.z - 1.3) / 2, 0, 1)
-  g.drawImage(beacon, p.x - 75 * s, p.y - 40 * s, 150 * s, 84.375 * s)
-  g.restore()
-}
-function backdrop(g, n, c) {
-  const vertical = n.art === 'whale' && W / H < 0.93
-  const img = picture(vertical ? 'portrait' : n.art),
-    s = scale * c.z
-  const a = pixel({ x: 0, y: 0 }, c)
-  const w = 1600 * s,
-    h = 900 * s,
-    x = a.x - w / 2,
-    y = a.y - h / 2
-  const navy = n.theme === 'navy' || n.kind === 'building'
-  g.fillStyle = navy ? '#101e34' : '#f6f5ee'
-  g.fillRect(0, 0, W, H)
-  if (img) {
-    if (vertical) g.drawImage(img, a.x - 625 * s, a.y - 1360 * s, 1250 * s, 2910 * s)
-    else {
-      // On narrow screens, darken the margins without distortion of the art.
-      if (y > 0 || y + h < H) {
-        g.fillStyle = '#132339'
-        g.fillRect(x, 0, w, H)
-        for (const [start, end] of [
-          [y, y - 85 * s],
-          [y + h, y + h + 85 * s],
-        ]) {
-          const grad = g.createLinearGradient(0, start, 0, end)
-          grad.addColorStop(0, '#213751')
-          grad.addColorStop(1, '#132339')
-          g.fillStyle = grad
-          g.fillRect(x, start, w, end - start)
-        }
+
+export async function prepareArt() {
+  await Promise.all(Object.keys(plates).map((sheet) => preload({ sheet })))
+  for (const [sheet, frames] of Object.entries(plates)) {
+    const img = picture(sheet)
+    if (!img) throw Error('Missing ' + sheet + ' artwork')
+    frames.forEach(([x, y, w, h, hull], i) => {
+      const tile = document.createElement('canvas')
+      tile.width = w
+      tile.height = h
+      const g = tile.getContext('2d')
+      if (hull) {
+        g.beginPath()
+        for (const [x, y] of hull) g.lineTo(x, y)
+        g.closePath()
+        g.clip()
       }
-      g.drawImage(img, x, y, w, h)
-    }
-    if (n.art === 'whale') lanternDetail(g, c, s)
-  } else {
-    let step = 32 * s
-    while (step < 18) step *= 4
-    while (step > 80) step /= 4
-    g.fillStyle = navy ? '#30405b' : '#d1d4cf'
-    for (let i = a.x % step; i < W; i += step)
-      for (let j = a.y % step; j < H; j += step) g.fillRect(i, j, 1.5, 1.5)
-    if (n.kind === 'building') building(g, n, c)
-    if (n.kind === 'chart') drawObject(g, { ...n, x: 0, y: 0, w: 840, h: 430 }, c)
-    if (
-      n.kind !== 'space' &&
-      n.kind !== 'building' &&
-      n.kind !== 'chart' &&
-      !app.graph.children(n.id).length
-    )
-      drawObject(g, { ...n, x: 0, y: 0, w: Math.min(700, n.w), h: Math.min(400, n.h) }, c)
+      g.drawImage(img, x, y, w, h, 0, 0, w, h)
+      cutouts.set(sheet + i, tile)
+    })
+    cache.delete(sheet)
   }
 }
-function building(g, n, c) {
-  const p = pixel({ x: 0, y: 0 }, c)
+function image(g, img, w, h, x, y, s) {
+  if (!img) return
+  if (w * s < 16000 || g.getTransform().b) return g.drawImage(img, -w / 2, -h / 2, w, h)
+  const left = Math.max(0, x - (w * s) / 2),
+    top = Math.max(0, y - (h * s) / 2)
+  const right = Math.min(W, x + (w * s) / 2),
+    bottom = Math.min(H, y + (h * s) / 2)
+  if (right <= left || bottom <= top) return
+  g.setTransform(ratio, 0, 0, ratio, 0, 0)
+  const u = img.width / (w * s),
+    v = img.height / (h * s)
+  g.drawImage(
+    img,
+    (left - x) * u + img.width / 2,
+    (top - y) * v + img.height / 2,
+    (right - left) * u,
+    (bottom - top) * v,
+    left,
+    top,
+    right - left,
+    bottom - top
+  )
+  g.translate(x, y)
+  g.scale(s, s)
+}
+function building(g, n) {
+  if (n.value?.illustrated) {
+    g.fillStyle = '#372f37'
+    g.strokeStyle = '#ffdb87'
+    g.lineWidth = n.w * 0.009
+    g.beginPath()
+    g.roundRect(-n.w * 0.435, -n.w * 0.275, n.w * 0.87, n.w * 0.55, n.w * 0.035)
+    g.fill()
+    g.stroke()
+    return
+  }
   g.save()
-  g.translate(p.x, p.y)
-  g.scale(scale * c.z, scale * c.z)
+  g.scale(n.w / 1600, n.w / 1600)
   const rows = clamp(+n.value?.floors || 3, 1, 6),
     cols = clamp(+n.value?.rooms || 4, 1, 6)
   g.translate(-cols * 105, rows * 85)
@@ -206,7 +187,29 @@ export function drawObject(g, n, c) {
   g.lineCap = 'round'
   g.lineJoin = 'round'
   g.lineWidth = n.size || 3
-  if (n.kind === 'stroke') {
+  if (n.sheet || n.art)
+    image(g, n.sheet ? cutouts.get(n.sheet + n.cell) : picture(n.art), w, h, x, y, s)
+  else if (n.kind === 'room') {
+    g.save()
+    g.scale(w / 500, h / 404)
+    room(g, n.value?.hue || 0)
+    g.restore()
+  } else if (n.kind === 'app' || n.kind === 'monitor' || n.kind === 'lens') {
+    g.save()
+    g.scale(w / 500, h / (n.kind === 'lens' ? 500 : 290))
+    const source = n.kind === 'monitor' ? app.graph.get(n.value?.target) : n
+    if (source?.kind === 'app') instrument(g, source)
+    else if (n.kind === 'lens') lens(g)
+    else {
+      g.fillStyle = '#172942'
+      g.fillRect(-250, -145, 500, 290)
+      g.fillStyle = '#d9ebff'
+      g.font = '24px system-ui'
+      g.fillText('Disconnected', -86, 0)
+    }
+    g.restore()
+  } else if (n.kind === 'building') building(g, n)
+  else if (n.kind === 'stroke') {
     let pts = n.points
     let [px, py, p] = pts[0]
     if (pts.length === 1) {
@@ -246,7 +249,7 @@ export function drawObject(g, n, c) {
     n.filled ? g.fill() : g.stroke()
   } else if (n.kind === 'image') {
     const img = picture(n.src)
-    if (img) g.drawImage(img, -w / 2, -h / 2, w, h)
+    image(g, img, w, h, x, y, s)
   } else if (n.kind === 'chart') {
     g.translate(-w / 2, -h / 2)
     g.scale(w / 440, h / 280)
@@ -280,15 +283,11 @@ export function drawObject(g, n, c) {
     g.closePath()
     g.fillStyle = g.strokeStyle + '18'
     g.fill()
-  } else if (n.kind === 'space' && !n.art && !n.link && !n.theme) {
-    g.fillStyle = '#ffffffda'
+  } else if (n.kind === 'space' && !n.art && !n.link) {
+    g.fillStyle = n.theme === 'navy' ? '#142339' : '#fcfbf4'
     g.beginPath()
     g.roundRect(-w / 2, -h / 2, w, h, Math.min(12, w / 10))
     g.fill()
-    g.fillStyle = '#1e3357'
-    g.textAlign = 'center'
-    g.font = '600 ' + w * 0.084 + 'px system-ui'
-    g.fillText(n.name, 0, h * 0.28, w * 0.9)
   }
   if (view.selected === n.id && n.parent === view.space && !view.focus) {
     g.strokeStyle = '#2859ff'
@@ -309,81 +308,96 @@ export function content(parent) {
   return sortedLayers.get(children)
 }
 export function portal(n) {
-  return ['space', 'building', 'chart'].includes(n.kind) || !!app.graph.byParent.get(n.id)?.size
-}
-function scene(g, n, c) {
-  backdrop(g, n, c)
-  for (const obj of content(n.id)) if (view.preview?.id !== obj.id) drawObject(g, obj, c)
-  if (view.preview?.parent === n.id) drawObject(g, view.preview, c)
-}
-// Parent and child use exactly inverse transforms. A soft local mask opens up
-// until the child covers the viewport. Camera ownership then changes without a cut.
-function blend(n, c) {
-  const p = pixel(n, c),
-    child = convert(c, n, true),
-    z = child.z
-  if (
-    z < (n.kind === 'chart' ? 0.38 : 0.065) ||
-    !math.visible(p.x, p.y, 2000 * z * scale, 2000 * z * scale, W, H)
+  return (
+    ['space', 'station', 'lens', 'app', 'monitor', 'room', 'building', 'chart'].includes(n.kind) ||
+    !!app.graph.byParent.get(n.id)?.size
   )
-    return
-  const dest = app.graph.get(n.link || n.id)
-  if (dest.art && !picture(dest.art)) return
-  const a = clamp((z - (n.kind === 'chart' ? 0.38 : 0.065)) / 0.24, 0, 1)
-  const r = Math.max(
-    1,
-    z * scale * (430 + Math.max(1200, H / scale) * clamp((z - 0.25) / 0.6, 0, 1))
-  )
-  scene(mask, dest, child)
-  mask.globalCompositeOperation = 'destination-in'
-  const fade = mask.createRadialGradient(p.x, p.y, r * 0.59, p.x, p.y, r)
-  fade.addColorStop(0, 'rgba(0,0,0,' + a + ')')
-  fade.addColorStop(1, 'transparent')
-  mask.fillStyle = fade
-  mask.fillRect(0, 0, W, H)
-  if (dest.art) {
-    // Feather against the four paint edges as well as the radial reveal.
-    const softness = clamp((1 - z) * 0.38, 0.0001, 0.24)
-    for (const horizontal of [true, false]) {
-      const half = (horizontal ? 800 : 450) * z * scale
-      const g = horizontal
-        ? mask.createLinearGradient(p.x - half, 0, p.x + half, 0)
-        : mask.createLinearGradient(0, p.y - half, 0, p.y + half)
-      g.addColorStop(0, 'transparent')
-      g.addColorStop(softness, '#000')
-      g.addColorStop(1 - softness, '#000')
-      g.addColorStop(1, 'transparent')
-      mask.fillStyle = g
-      mask.fillRect(0, 0, W, H)
+}
+// Cache conservative subtree bounds. Children may be drawn beyond a parent's
+// silhouette. A branch can be skipped only when all of its ink is off screen.
+let indexed, version, extent
+function bounds(graph) {
+  if (indexed === graph && version === graph.rev) return extent
+  const order = [graph.get('sea')]
+  for (const n of order) for (const ch of content(n.id)) order.push(ch)
+  extent = new Map()
+  for (let i = order.length - 1; i >= 0; i--) {
+    const n = order[i]
+    let r = Math.hypot(n.w, n.h) / 2 + (n.size || 0)
+    for (const ch of content(n.id))
+      r = Math.max(r, ((Math.hypot(ch.x, ch.y) + extent.get(ch.id)) * n.w) / 1600)
+    extent.set(n.id, r)
+  }
+  indexed = graph
+  version = graph.rev
+  return extent
+}
+let live = false
+export function paint() {
+  queued = false
+  if (!app.ready || !cutouts.size) return
+  if (!app.graph.get(view.space)) view.space = 'sea'
+  const path = app.graph.path(view.space)
+  const cameras = new Map([[view.space, view.camera]])
+  for (let i = path.length - 1; i > 0; i--) {
+    const n = path[i],
+      c = convert(cameras.get(n.id), n, false)
+    if (!Number.isFinite(c.z) || c.z > 1e13) break
+    cameras.set(n.parent, c)
+  }
+  const c = cameras.get('sea'),
+    g = ctx
+  g.setTransform(ratio, 0, 0, ratio, 0, 0)
+  if (c) {
+    const { x, y } = pixel({ x: 0, y: 0 }, c)
+    skyChart(g, x, y, scale * c.z)
+    if (path[0].art) drawObject(g, path[0], c)
+  } else {
+    g.fillStyle = '#080f26'
+    g.fillRect(0, 0, W, H)
+  }
+  const root = path.find((n) => cameras.has(n.id))
+  const radii = bounds(app.graph)
+  const stack = []
+  function descend(parent, cam) {
+    const children = content(parent)
+    if (view.preview?.parent === parent) stack.push([view.preview, cam])
+    for (let i = children.length - 1; i >= 0; i--) {
+      const n = children[i]
+      if (view.preview?.id !== n.id) stack.push([n, cam])
     }
   }
-  mask.globalCompositeOperation = 'source-over'
-  ctx.drawImage(layer, 0, 0, W, H)
-}
-export function paint(time = performance.now()) {
-  queued = false
-  last = time
-  if (!app.graph.get(view.space)) view.space = 'sea'
-  const n = app.graph.get(view.space),
-    c = view.camera
-  for (const g of [ctx, mask]) g.setTransform(ratio, 0, 0, ratio, 0, 0)
-  if (n.parent && c.z < 1) {
-    const parent = app.graph.get(n.parent),
-      parentCam = convert(c, n, false)
-    scene(ctx, parent, parentCam)
-    blend(n, parentCam)
-  } else {
-    scene(ctx, n, c)
-    for (const child of content(n.id))
-      if (portal(child) && view.preview?.id !== child.id) blend(child, c)
+  live = false
+  descend(root.id, cameras.get(root.id))
+  while (stack.length) {
+    const [n, cam] = stack.pop(),
+      s = cam.z * scale,
+      p = pixel(n, cam)
+    const radius = (radii.get(n.id) || Math.max(n.w, n.h)) * s
+    if (
+      !cameras.has(n.id) &&
+      !view.preview &&
+      (radius < 0.13 || !math.visible(p.x, p.y, radius, radius, W, H))
+    )
+      continue
+    if (Math.max(n.w, n.h) * s > 0.25) {
+      drawObject(g, n, cam)
+      if (
+        (n.kind === 'building' && !n.value?.illustrated) ||
+        (n.kind === 'monitor' && n.w * s > 12) ||
+        n.value?.simulate ||
+        (n.kind === 'app' &&
+          n.value.source === 'mock' &&
+          !n.value.hold &&
+          n.value.mode !== 'route' &&
+          n.w * s > 12)
+      )
+        live = true
+    }
+    if (app.graph.byParent.has(n.id)) descend(n.id, cameras.get(n.id) || convert(cam, n, true))
   }
   app.overlay?.()
 }
 setInterval(() => {
-  if (document.hidden) return
-  if (
-    app.graph.get(view.space)?.kind === 'building' ||
-    content(view.space).some((n) => n.value?.simulate)
-  )
-    invalidate()
-}, 100)
+  if (!document.hidden && live) invalidate()
+}, 500)

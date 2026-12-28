@@ -35,10 +35,10 @@ try {
     requestAnimationFrame(sample)
     paint()
     await sleep(550)
-    for (const name of ['light', 'rail', 'tea', 'return']) {
+    for (const name of ['light', 'rail', 'tea', 'cup', 'artist', 'canvas-feed', 'sea']) {
       await fly(name, undefined, true)
       paint()
-      await sleep(950)
+      await sleep(name === 'canvas-feed' ? 2650 : 960)
     }
     running = false
     paint()

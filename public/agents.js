@@ -1,3 +1,4 @@
+import { probe } from './probe.js'
 import { app, commit, post, storeImage } from './connection.js'
 import { add, stroke, clamp } from './core.js'
 import { view, canvas, size, point, content, artURL, invalidate } from './paint.js'
@@ -51,6 +52,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) shareView()
 })
 const examples = {
+  probe: 'Launch a probe',
   crane: 'Add a paper crane',
   flower: 'Draw a garden of flowers',
   stars: 'Draw a constellation',
@@ -91,12 +93,12 @@ export function agentPanel() {
       (mode === 'local'
         ? '<h3>Try a local command</h3>' +
           Object.keys(examples)
-            .slice(0, 6)
+            .slice(0, 7)
             .map((k) =>
               btn('example:' + k, 'arrow-up-right', examples[k], examples[k], 'wide grow')
             )
             .join('') +
-          '<p>Local tools use built-in drawing recipes and navigation. Try “Go to Coral City” or “Write Hello”.</p>'
+          '<p>Local tools use built-in drawing recipes and navigation. Try “Go to Harmony Studio” or “Write Hello”.</p>'
         : mode === 'code'
           ? '<p>Submit an array of canvas operations. Edits apply as one transaction.</p>' +
             btn('example:code', 'code-xml', 'Example', 'Load example', 'soft wide')
@@ -265,19 +267,20 @@ function safeSteps(steps, parent) {
     })
   })
 }
-export async function runPrompt(text) {
+export async function runPrompt(text, local = false) {
   if (running) return toast('A drawing is already in progress.')
   running = true
   const ctx = context(),
     parent = ctx.space,
     spot = center(),
     unit = 1 / (size().scale * ctx.camera.z),
-    engine = mode
+    engine = local ? 'local' : mode
   if (ctx.selection) {
     const n = app.graph.get(ctx.selection)
     spot.x = n.x
     spot.y = n.y
   }
+  const launch = engine === 'local' && /^launch (?:a )?probe\b/i.test(text)
   let stopped = false
   const report = (index, status = 'working') => {
     if (app.server)
@@ -308,7 +311,10 @@ export async function runPrompt(text) {
     }
     if (engine === 'local' && /^(go to|enter|find|fly to) /i.test(text)) {
       const q = text.replace(/^(go to|enter|find|fly to) /i, '').toLowerCase()
-      const n = [...app.graph.nodes.values()].find((n) => n.name.toLowerCase().includes(q))
+      const objects = [...app.graph.nodes.values()]
+      const n =
+        objects.find((n) => n.name.toLowerCase() === q) ||
+        objects.find((n) => n.name.toLowerCase().includes(q))
       if (!n) throw Error('No matching place')
       await fly(n.id)
       return
@@ -316,7 +322,37 @@ export async function runPrompt(text) {
     report(0)
     step('1 / 3 · Reading ' + app.graph.get(parent).name)
     let ops
-    if (engine === 'local') {
+    if (launch) {
+      const number = content(parent).filter((n) => n.value?.mission === 'probe').length + 1
+      const name = text
+        .replace(/^launch (?:a )?probe(?: called| named)?/i, '')
+        .trim()
+        .slice(0, 70)
+      if (!ctx.selection) {
+        // Put the ship in an open patch of sky near the camera.
+        const objects = content(parent)
+        let best = -Infinity,
+          xy = spot
+        for (let j = 0; j < 120; j++) {
+          const a = j * 2.4,
+            r = Math.sqrt(j / 120)
+          const x = spot.x + Math.cos(a) * r * ctx.width * 0.38 * unit,
+            y = spot.y + Math.sin(a) * r * ctx.height * 0.35 * unit
+          let room = 100 * unit
+          for (const n of objects)
+            room = Math.min(
+              room,
+              Math.max(Math.abs(x - n.x) - n.w / 2, Math.abs(y - n.y) - n.h / 2)
+            )
+          if (room > best) {
+            best = room
+            xy = { x, y }
+          }
+        }
+        Object.assign(spot, xy)
+      }
+      ops = probe(parent, spot, unit, number, name)
+    } else if (engine === 'local') {
       await wait(200)
       ops = /paper crane|origami/i.test(text)
         ? [
@@ -355,7 +391,7 @@ export async function runPrompt(text) {
     for (const op of ops) {
       if (stopped) return
       step('2 / 3 · Drawing ' + ++count + ' of ' + ops.length)
-      if (op.data.kind === 'stroke' && view.space === parent) {
+      if (op.data.kind === 'stroke' && view.space === op.data.parent) {
         const pts = op.data.points
         for (let i = 1; i < pts.length && !stopped; i += Math.ceil(pts.length / 12)) {
           view.preview = { ...op.data, points: pts.slice(0, i) }
@@ -369,10 +405,15 @@ export async function runPrompt(text) {
         report(1, 'blocked')
         return
       }
-      await wait(60)
+      if (launch && op === ops[0] && !stopped && parent === view.space) await fly(op.id)
+      await wait(launch ? 310 : 60)
     }
     report(2, 'done')
-    step('3 / 3 · Saved to ' + app.graph.get(parent).name)
+    step(
+      launch
+        ? '3 / 3 · Probe online · Three simulated instruments'
+        : '3 / 3 · Saved to ' + app.graph.get(parent).name
+    )
     await wait(420)
     if (!stopped && ops.length === 1 && ops[0].data.kind === 'space' && parent === view.space)
       fly(ops[0].id)

@@ -2,18 +2,22 @@
 
 [Open the canvas](https://akeyo.io/infinite-canvas/) · [Downloads](https://github.com/fire17/infinite-canvas/releases) · [Agent skills](skills/README.md) · [Studio API](docs/API.md)
 
-Draw a world, then draw inside it. Follow the light on a traveling whale through an astronomer's workshop, a midnight train, and a sketchbook that leads back to the sea. Follow the whale's eye to a submarine lab, or the red sail to a dashboard.
+Zoom into the brass telescope at the center of the Astral Cooperative. A whale carries a village inside its lens. On an open book sits a tiny cup containing an island, an illustrator and a working laptop. The artwork stays in place throughout the trip.
 
-[![Explore Whalehaven](docs/studio.webp)](https://akeyo.io/infinite-canvas/)
+[![Explore the Astral Cooperative](docs/studio.webp)](https://akeyo.io/infinite-canvas/)
 
 ## First trip
 
-1. Choose **Play tour** or click a white point. Pinch or scroll to zoom and drag to pan. Press **Esc** to return one level.
+1. Choose **Play tour** or select an island. Pinch or scroll to zoom and drag to pan. Press **Esc** to return one level.
 2. Press **B** to draw. **V** selects, moves and resizes. Double-click an object in Select mode to enter it. **P** draws a new portal.
 3. Use **K** to save a camera position and **M** to orbit the route map. **L** opens layers. Press **?** for more controls.
-4. Try “Draw a constellation”, “Add a paper crane”, “Create a portal called Cloud Forest” or “Go to Coral City”. These are local recipes. The sparkle button offers code mode and any connected providers.
+4. Try “Draw a constellation”, “Add a paper crane”, “Create a portal called Cloud Forest” or “Go to Harmony Studio”. These are local recipes. The sparkle button offers code mode and any connected providers.
+5. Open **Lab apps** to search 24 instruments with simulated readings. Try the steps in Agent Wayz or the controls in Harmony Studio. Choose **Launch a probe** to build an airship with its own crew, flight deck and instruments. Its components appear as the local agent places them.
+6. Choose **Lab apps → Open workrooms** to explore 12 desks. Click a room, its terminal and then its screen. Each terminal is a second view of a live instrument. In the studio, [send numeric samples](docs/API.md#astral-instruments) to one instrument at a time. No project accounts or private telemetry are connected.
 
 The public demo works without an account. Its data stays in that browser. Use **Infinite Canvas → Export world** to take a copy. A downloaded standalone HTML file runs offline. The studio server adds agents, the CLI, stream access, SQLite history and a local feedback inbox. Each client has its own storage unless it connects to the same server.
+
+The browser edition stores this map separately from the original Whalehaven demo. Open [the previous browser store](https://akeyo.io/infinite-canvas/?legacy=1) in the same browser and export any earlier edits. Import the file to place that work inside the new canvas. A server with an edited database continues from its existing graph. Use a new IC_HOME directory to run a fresh map alongside it.
 
 ## Start the studio
 
@@ -48,7 +52,7 @@ IC_ASK=sol IC_PROVIDERS=ask,imagine npm start
 
 Choose **APIPlan · Image** or **APIPlan · Vision** from the sparkle menu. Submitting a request sends the current artboard and prompt to that provider and can consume credits. The image adapter accepts an alpha channel and tries to clear a flat white background when the provider returns an opaque raster. Inspect edges on a dark background. The vision adapter produces validated, editable scene elements. Local tools and code mode work without either provider.
 
-Use `IC_ACTOR` to distinguish CLI workers. Use `IC_WAYZ_MAP` and `IC_WAYZ_STOP` to mirror short route updates to an existing Agent Wayz waypoint. The [twelve skills](skills/README.md) work with CLI-capable harnesses. The [original brief](VISION.md) describes the longer-term product direction.
+Use `IC_ACTOR` to distinguish CLI workers. Use `IC_WAYZ_MAP` and `IC_WAYZ_STOP` to mirror short route updates to an existing Agent Wayz waypoint. The [thirteen skills](skills/README.md) work with CLI-capable harnesses. The [original brief](VISION.md) describes the longer-term product direction.
 
 ### Recording
 

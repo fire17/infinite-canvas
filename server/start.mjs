@@ -37,7 +37,11 @@ const graph = new Graph(
       }
     : undefined
 )
-if (!rev) for (const n of graph.nodes.values()) put.run(n.id, JSON.stringify(n))
+if (!rev) {
+  db.exec('BEGIN; DELETE FROM nodes')
+  for (const n of graph.nodes.values()) put.run(n.id, JSON.stringify(n))
+  db.exec('COMMIT')
+}
 let lastView = null,
   lastFrame = null,
   errors = 0

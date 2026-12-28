@@ -25,7 +25,7 @@ const page = await browser.newPage({
 })
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
-page.setDefaultTimeout(6200)
+page.setDefaultTimeout(14000)
 const click = (key) =>
   page
     .locator('[data-do="' + key + '"]:visible')
@@ -54,27 +54,65 @@ const draw = async () => {
 const label = (t) => console.log('PASS', t)
 try {
   await page.goto(host)
-  await space('Whalehaven')
+  await space('Astral Cooperative')
   await snap('home')
+  const mismatch = await page.evaluate(async () => {
+    const { app } = await import('./connection.js')
+    const { ctx, canvas, paint } = await import('./paint.js')
+    const { jump, frame } = await import('./navigation.js')
+    const { convert } = await import('./core.js')
+    const { journey } = await import('./lab.js')
+    const time = Date.now
+    Date.now = () => 1743216765000
+    const results = {}
+    function sample() {
+      paint()
+      return ctx.getImageData(0, 0, canvas.width, canvas.height).data
+    }
+    for (const key of journey.slice(1)) {
+      const n = app.graph.get(key)
+      const local = frame(n)
+      jump(n.parent, convert(local, n, false))
+      const before = sample()
+      jump(n.id, local)
+      const after = sample()
+      let changed = 0
+      for (let i = 0; i < after.length; i++) if (Math.abs(after[i] - before[i]) > 1) changed++
+      results[key] = changed
+    }
+    jump('sea')
+    Date.now = time
+    return results
+  })
+  console.log('Changed channels at each crossing', mismatch)
+  assert.ok(Object.values(mismatch).every((x) => x < 100))
+  label('continuous geometry across all six coordinate changes')
   await click('go:light')
-  await space('Lantern Room')
-  await snap('lantern')
+  await space('Observatory')
+  await snap('observatory')
   await click('bookmarks')
   await click('save')
   await page.locator('#dialog form [type=submit]').click()
   await check(async () => (await state()).nodes.some((n) => n.kind === 'bookmark'))
   await click('close')
   await click('go:rail')
-  await space('Starline')
-  await snap('stars')
+  await space('Telescope')
+  await snap('lens')
   await click('go:tea')
-  await space('Midnight')
-  await snap('cafe')
-  await click('go:return')
   await space('Whalehaven')
+  await snap('whale')
+  await click('go:cup')
+  await space('Porcelain Bay')
+  await click('go:artist')
+  await space('The illustrator')
+  await click('go:canvas-feed')
+  await space('Infinite Canvas')
+  await snap('mini-app')
+  await click('go:sea')
+  await space('Astral Cooperative')
   await click('bookmarks')
   await page.locator('[data-do^="recall:"]').first().click()
-  await space('Lantern Room')
+  await space('Observatory')
   label('portal loop, bookmark and flight')
   await click('tool:draw')
   await draw()
@@ -93,36 +131,82 @@ try {
   label('brush, undo, redo and state-bound inspector')
   await click('tool:hand')
   await click('back')
-  await space('Whalehaven')
+  await space('Astral Cooperative')
   await click('map')
   await snap('map')
   await page.keyboard.press('Escape')
-  await click('go:deep')
-  await space('Coral City')
-  await snap('reef')
+
+  await click('places')
+  await page.locator('#search').fill('Cooperative rooms')
   await click('go:crew')
-  await space('Research Lab')
+  await space('Cooperative rooms')
   await snap('building')
-  await click('back')
-  await space('Coral City')
-  await click('back')
-  await space('Whalehaven')
-  await click('go:harbor')
-  await space('Tide Station')
+  const visitChild = async (id) => {
+    const p = await page.evaluate(
+      async (id) =>
+        (await import('./paint.js')).pixel((await import('./connection.js')).app.graph.get(id)),
+      id
+    )
+    await page.mouse.click(p.x, p.y)
+    await page.waitForFunction(async (id) => (await import('./paint.js')).view.space === id, id)
+  }
+  await visitChild('room-0')
+  await snap('workroom')
+  const terminal = (await state()).nodes.find((n) => n.parent === 'room-0' && n.cell === 8)
+  await visitChild(terminal.id)
+  await visitChild('screen-0')
+  await page.waitForTimeout(200)
+  const next = await page.evaluate(async () =>
+    (await import('./paint.js')).pixel({ x: 365, y: 312 })
+  )
+  await page.mouse.click(next.x, next.y)
+  await check(async () => (await state()).nodes.find((n) => n.id === 'app-0').value.step === 1)
+  await click('undo')
+  await check(async () => (await state()).nodes.find((n) => n.id === 'app-0').value.step === 0)
+  label('nested workroom terminal controls the original app')
+  await click('go:sea')
+  await space('Astral Cooperative')
+  await click('apps')
+  assert.equal(await page.locator('[data-reading]').count(), 24)
+  await page.locator('#findApp').fill('Agent Wayz')
+  await click('go:app-0')
+  await space('Agent Wayz')
+  await page.waitForTimeout(350)
+  const press = async (right) => {
+    const p = await page.evaluate(
+      async (right) => (await import('./paint.js')).pixel({ x: right ? 365 : -365, y: 312 }),
+      right
+    )
+    await page.mouse.click(p.x, p.y)
+  }
+  const val = async (id) => (await state()).nodes.find((n) => n.id === id).value
+  await press(true)
+  await check(async () => (await val('app-0')).step === 1)
+  await click('undo')
+  await check(async () => (await val('app-0')).step === 0)
+  await click('apps')
+  await click('go:app-4')
+  await space('A2A')
+  await page.waitForTimeout(300)
+  await press(false)
+  await check(async () => (await val('app-4')).range === 3)
+  await press(true)
+  await check(async () => !!(await val('app-4')).hold)
   await snap('dashboard')
-  await click('go:water')
-  await space('Tide height')
   await click('back')
-  await space('Tide Station')
+  await space('Signal Harbor')
+  const startCount = (await state()).nodes.filter((n) => n.parent === 'harbor').length
   label('3D map, nested cross-section and dashboard')
   await page.locator('#prompt').fill('Draw a constellation')
   await page.locator('#prompt').press('Enter')
-  await check(async () => (await state()).nodes.filter((n) => n.parent === 'harbor').length === 10)
+  await check(
+    async () => (await state()).nodes.filter((n) => n.parent === 'harbor').length === startCount + 8
+  )
   await page.locator('#route').waitFor({ state: 'hidden' })
   await page.reload()
-  await space('Tide Station')
+  await space('Signal Harbor')
   await click('back')
-  await space('Whalehaven')
+  await space('Astral Cooperative')
   label('agent draws incrementally, reload keeps state')
   await page.locator('#prompt').fill('Add a paper crane')
   await page.locator('#prompt').press('Enter')
@@ -154,24 +238,51 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await snap('mobile')
   await click('go:light')
-  await space('Lantern Room')
+  await space('Observatory')
   await click('back')
-  await space('Whalehaven')
+  await space('Astral Cooperative')
   await page.setViewportSize({ width: 1360, height: 820 })
   await page.waitForTimeout(200)
-  const pin = await page.locator('[data-key="light"]').boundingBox()
-  await page.mouse.move(pin.x + 21, pin.y + 21)
-  for (let i = 0; i < 7; i++) {
+  await page.mouse.move(680, 370)
+  for (let i = 0; i < 2; i++) {
     await page.mouse.wheel(0, -243)
     await page.waitForTimeout(70)
   }
-  await space('Lantern Room')
+  await space('Observatory')
   await page.waitForTimeout(450)
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 2; i++) {
     await page.mouse.wheel(0, 250)
     await page.waitForTimeout(150)
   }
-  await space('Whalehaven')
+  await space('Astral Cooperative')
+  await click('apps')
+  await click('launch')
+  await space('Voyager')
+  await check(async () => (await state()).nodes.filter((n) => n.kind === 'app').length === 27)
+  await page.locator('#route').waitFor({ state: 'hidden' })
+  await snap('probe')
+  label('probe deployment and three new instruments')
+  await click('apps')
+  await click('go:app-4')
+  await space('A2A')
+  const proc = spawn(process.execPath, ['ic.mjs', 'feed', 'app-4', '[122,124,128,146]'], {
+    env: { ...process.env, PORT: port },
+  })
+  await new Promise((resolve, reject) =>
+    proc.once('exit', (code) => (code ? reject(Error('feed failed')) : resolve()))
+  )
+  await check(
+    async () =>
+      await page.evaluate(
+        async () =>
+          (await import('./connection.js')).app.graph.get('app-4').value.source === 'external'
+      )
+  )
+  await snap('feed')
+  await click('apps')
+  await page.locator('[data-reading="app-4"]').getByText('146 events / s').waitFor()
+  await click('close')
+  label('external feed propagated over the live event stream')
   label('phone, wheel entry and reverse')
   await check(async () => (await fetch(host + '/api/frame')).status === 200)
   assert.deepEqual(errors, [])

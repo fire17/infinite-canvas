@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { readFile, writeFile } from 'node:fs/promises'
+import { metric } from './public/instruments.js'
 import { add, stroke } from './public/core.js'
 import { createInterface } from 'node:readline'
 const [cmd = 'help', ...a] = process.argv.slice(2)
@@ -36,6 +37,30 @@ async function commit(ops, note = cmd, base) {
 }
 try {
   switch (cmd) {
+    case 'apps':
+      log(
+        (await get('state')).nodes
+          .filter((n) => n.kind === 'app')
+          .map((n) => ({ id: n.id, name: n.name, source: n.value.source, reading: metric(n) }))
+      )
+      break
+    case 'feed': {
+      const n = (await get('state')).nodes.find((n) => n.kind === 'app' && n.id === a[0])
+      if (!n || n.value.mode === 'route') throw Error('Choose a numeric instrument from ic apps')
+      const value = { ...n.value, hold: null }
+      if (a[1] === 'mock') {
+        value.source = 'mock'
+        delete value.data
+      } else {
+        value.source = 'external'
+        value.data = JSON.parse(a[1])
+      }
+      await commit(
+        [{ op: 'set', id: n.id, ifVersion: n.version, data: { value } }],
+        'Connect ' + n.name
+      )
+      break
+    }
     case 'route':
       log(a[0] ? await post('route', { ...JSON.parse(a[0]), actor }) : await get('route'))
       break
@@ -109,6 +134,8 @@ try {
       console.log(`Infinite Canvas   ·   ic <command>
 view | see [output.jpg] | state | graph | history | health | lab | watch
 route [JSON] | changes [REV]    save progress or replay edits
+apps                           list instruments and current readings
+feed ID JSON_ARRAY|mock        replace samples or restore simulation
 go ID [X Y Z]                  fly all live viewers
 add PARENT KIND NAME [JSON]    insert object
 draw PARENT POINTS [HEX SIZE]  draw a polyline

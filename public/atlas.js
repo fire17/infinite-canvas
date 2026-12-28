@@ -26,7 +26,14 @@ export function worldMap() {
     places.push(p)
     depth = Math.max(p.depth, depth)
     if (p.parent) links.push([p.parent, p])
-    const nodes = app.graph.children(p.id).filter((n) => portal(n) && n.kind !== 'bookmark')
+    const nodes = app.graph
+      .children(p.id)
+      .filter(
+        (n) =>
+          portal(n) &&
+          n.kind !== 'bookmark' &&
+          (route.includes(n.id) || !['app', 'sprite', 'monitor', 'room'].includes(n.kind))
+      )
     nodes.forEach((n, i) =>
       stack.push({
         id: n.id,
