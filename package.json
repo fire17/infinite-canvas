@@ -18,7 +18,10 @@
     "bench": "node test/bench.mjs",
     "pack": "node scripts/pack.mjs",
     "mac": "bash native/apple/mac.sh",
-    "android": "bash native/android/build.sh"
+    "android": "bash native/android/build.sh",
+    "load": "node test/load.mjs",
+    "offline": "node test/offline.mjs",
+    "tour": "node test/tour.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

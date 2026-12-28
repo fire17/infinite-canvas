@@ -1,15 +1,86 @@
 # Infinite Canvas
 
-Draw a world, then draw inside it. Explore the lighthouse on a traveling whale, step through a celestial globe, and return through a café sketchbook. Every place is editable.
+[Open the canvas](https://akeyo.io/infinite-canvas/) · [Downloads](https://github.com/fire17/infinite-canvas/releases) · [Agent skills](skills/README.md) · [Studio API](docs/API.md)
 
-![The opening world](public/art/whale.webp)
+Draw a world, then draw inside it. Follow the light on a traveling whale through an astronomer's workshop, a midnight train, and a sketchbook that leads back to the sea. Follow the whale's eye to a submarine lab, or the red sail to a dashboard.
 
-Run the studio with Node 22.13 or later.
+[![Explore Whalehaven](docs/studio.webp)](https://akeyo.io/infinite-canvas/)
+
+## First trip
+
+1. Choose **Play tour** or click a white point. Pinch or scroll to zoom and drag to pan. Press **Esc** to return one level.
+2. Press **B** to draw. **V** selects, moves and resizes. Double-click an object in Select mode to enter it. **P** draws a new portal.
+3. Use **K** to save a camera position and **M** to orbit the route map. **L** opens layers. Press **?** for more controls.
+4. Try “Draw a constellation”, “Add a paper crane”, “Create a portal called Cloud Forest” or “Go to Coral City”. These are local recipes. The sparkle button offers code mode and any connected providers.
+
+The public demo works without an account. Its data stays in that browser. Use **Infinite Canvas → Export world** to take a copy. A downloaded standalone HTML file runs offline. The studio server adds agents, the CLI, stream access, SQLite history and a local feedback inbox. Each client has its own storage unless it connects to the same server.
+
+## Start the studio
+
+Use Node.js 22.13 or newer. The server needs no package installation.
 
 ```sh
+git clone https://github.com/fire17/infinite-canvas.git
+cd infinite-canvas
 npm start
 ```
 
-Open [the local studio](http://127.0.0.1:4178). Choose **Play tour**, click a glowing point, or zoom toward it. Press **B** to draw, **P** to make a portal, **M** for the map, **K** for bookmarks and **?** for controls. The bottom input understands local drawing recipes such as “Draw a constellation” and “Add a paper crane”.
+Open [the local studio](http://127.0.0.1:4178). From another terminal in the checkout, try the following.
 
-No account or package installation is needed for the local server. Agent connections, storage, build targets and tests are documented in this repository. This is an early release. The MIT license applies to the project, with third-party notices in [THIRD_PARTY.md](THIRD_PARTY.md).
+```sh
+node ic.mjs health
+node ic.mjs view
+node ic.mjs go light
+node ic.mjs draw light '[[-120,10],[0,-65],[120,10]]' '#ffbb2c' 5
+node ic.mjs add light space Observatory '{"x":180,"y":130,"w":140,"h":79}'
+node ic.mjs watch
+```
+
+The server binds to loopback. Other programs on the same machine can inspect and change the studio. Keep the port private. See [storage and recording](.RSI/README.md) and [the protocol](docs/API.md).
+
+### Optional image and vision commands
+
+With an authorized [APIPlan](https://github.com/fire17/APIPlan) installation, opt into either or both provider commands. For example, on macOS or Linux where `sol` is the text and vision command and `imagine` accepts an output path, run the following instead of the default start command.
+
+```sh
+IC_ASK=sol IC_PROVIDERS=ask,imagine npm start
+```
+
+Choose **APIPlan · Image** or **APIPlan · Vision** from the sparkle menu. Submitting a request sends the current artboard and prompt to that provider and can consume credits. The image adapter accepts an alpha channel and tries to clear a flat white background when the provider returns an opaque raster. Inspect edges on a dark background. The vision adapter produces validated, editable scene elements. Local tools and code mode work without either provider.
+
+Use `IC_ACTOR` to distinguish CLI workers. Use `IC_WAYZ_MAP` and `IC_WAYZ_STOP` to mirror short route updates to an existing Agent Wayz waypoint. The [twelve skills](skills/README.md) work with CLI-capable harnesses. The [original brief](VISION.md) describes the longer-term product direction.
+
+### Recording
+
+Select **Record** to capture the artboard or a chosen screen or tab. The microphone is optional. Draw during recording, review and download, or choose **Send to local lab**. This writes a clip and a context file under the private storage directory. An agent can listen for the lab event. No recording goes to a remote recipient automatically.
+
+## Build and verify
+
+```sh
+npm ci
+npm test
+npm run build
+npm run pack
+npm run offline
+npm run e2e
+npm run bench
+npm run load
+```
+
+Chrome is required for the headless scenarios. Run `npm run tour` with a fresh studio running to capture the illustrated route. Browser tests and the HTTP load test use isolated temporary data. See [implementation and limitations](docs/ENGINEERING.md).
+
+| Target | Build |
+| --- | --- |
+| Web | Serve dist over HTTPS. The service worker caches the offline app. |
+| Single file | npm run pack produces build/assets/index.html with the images and Blood kernel embedded. |
+| macOS | npm run mac builds a locally signed SwiftUI application with WKWebView. |
+| iOS | Run npm run pack, then xcodegen generate in native/apple. Open the generated project in Xcode and select your signing team for device builds. |
+| Android | With ANDROID_HOME, SDK 36, build tools 36.0.0 and JDK 17, run npm run android. The APK uses a local debug signature. |
+| Windows | Run npm run pack and publish native/windows/Studio.csproj with .NET 8. Requires WebView2 and the .NET desktop runtime. |
+| Linux | Use the GTK and WebKitGTK 4.1 build commands in the [workflow](.github/workflows/check.yml). Keep index.html next to the binary. |
+
+These are native shells sharing the web renderer. The full agent studio runs in a desktop browser. The 3D view is an orbitable graph. The building example is an animated cutaway. A full 3D city simulator remains future work.
+
+Inspired by [Jesse Martin's Mega Zoom](https://youtube.com/shorts/v96DDWzFP-A). The illustrated scenes were generated specifically for this project. The source video and its audio are excluded.
+
+MIT · [Third-party notices](THIRD_PARTY.md)
