@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#0c749e"><title>Infinite Canvas</title>
+<link rel="icon" href="./mark.svg"><link rel="manifest" href="./app.webmanifest">
+<link rel="preload" as="image" href="./art/whale.webp"><link rel="stylesheet" href="./studio.css"></head>
+<body>
+<canvas id="canvas" tabindex="0" aria-label="Artboard. Scroll to zoom, drag to pan, or choose a drawing tool."></canvas>
+<div id="pins"></div>
+<div id="hud">
+<header>
+ <div class="bar brand">
+  <button data-do="menu" aria-label="Canvas menu"><img src="./mark.svg" alt=""><b>Infinite Canvas</b><i data-i="chevron-down"></i></button>
+  <s></s><button data-do="undo" title="Undo (⌘Z)" data-i="undo-2"></button><button data-do="redo" title="Redo (⇧⌘Z)" data-i="redo-2"></button>
+ </div>
+ <div class="bar crumb" id="crumb"></div>
+ <div class="right">
+  <div class="bar actions">
+   <button data-do="record" title="Record feedback"><em></em><span>Record</span></button><s></s>
+   <button data-do="bookmarks" title="Bookmarks (K)" data-i="bookmark"></button>
+   <button data-do="layers" title="Layers (L)" data-i="layers"></button>
+  </div>
+  <button class="blue primary" data-do="map" title="World map (M)"><i data-i="waypoints"></i><span>World map</span></button>
+ </div>
+</header>
+<div class="bar tools" id="tools"></div>
+<div id="options" class="bar" hidden></div>
+<footer>
+ <button class="bar tour" data-do="tour"><i data-i="play"></i><span>Play tour</span></button>
+ <form class="bar ask" id="ask">
+  <button type="button" data-do="agent" title="Agent and tools"><i data-i="sparkles"></i></button>
+  <input aria-label="Ask the canvas" id="prompt" autocomplete="off" placeholder="Ask the canvas to create…" maxlength="3000">
+  <button type="button" title="Voice input" data-do="voice" data-i="mic"></button>
+  <button class="blue send" type="submit" title="Send" data-i="arrow-up"></button>
+ </form>
+ <div class="bar zoom">
+  <button data-do="out" title="Zoom out (−)" data-i="minus"></button>
+  <button id="level" data-do="fit" title="Reset view (0)">100%</button>
+  <button data-do="in" title="Zoom in (+)" data-i="plus"></button><s></s>
+  <button data-do="focus" title="Hide controls (F)" data-i="maximize"></button>
+ </div>
+</footer></div>
+<button class="bar" id="unfocus" data-do="focus" title="Show controls (Esc)" data-i="minimize" hidden></button>
+<aside id="panel" class="glass" hidden></aside><div id="popover" class="glass" hidden></div>
+<div id="tip" hidden></div><div id="toast" role="status" hidden></div>
+<div id="route" class="bar" hidden></div><div id="rec" class="bar" hidden></div>
+<dialog id="dialog"></dialog>
+<input id="importImage" hidden type="file" accept="image/png,image/jpeg,image/webp">
+<input id="importFile" hidden type="file" accept="application/json,.json">
+<script type="module" src="./studio.js"></script>
+</body></html>
