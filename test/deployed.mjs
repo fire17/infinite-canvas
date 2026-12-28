@@ -22,6 +22,25 @@ try {
   await page.reload()
   await page.locator('[data-key="rail"]').waitFor({ timeout: 12000 })
   console.log('Demo opened, entered the observatory, reloaded offline.', await page.title())
+  // Query parameters choose the local board. Both share one cached document.
+  const url = new URL(page.url())
+  url.search = '?mind=1'
+  await page.goto(url.href)
+  await page.waitForSelector('#lensInfo button', { timeout: 12000 })
+  await page.mouse.click(640, 360)
+  await page.waitForSelector('[data-do="source:sphere-mind"]', { timeout: 10000 })
+  await page.click('[data-do=map]')
+  await page.waitForSelector('#tunnel')
+  await page.click('#forwardStep')
+  await page.waitForFunction(() =>
+    document.querySelector('#position').textContent.includes('DEPTH  02')
+  )
+  await page.click('#land')
+  await page.waitForSelector('[data-do="source:lane-area0"]', { timeout: 10000 })
+  await page.waitForTimeout(350)
+  await page.reload()
+  await page.waitForSelector('[data-do="source:lane-area0"]', { timeout: 12000 })
+  console.log('Offline vector workspace, 3D branch, landing and restore passed')
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()
