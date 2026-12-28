@@ -1,3 +1,15 @@
+import { mindGraph, isThought } from './neural.js'
+import { visualPath, back, enter } from './navigation.js'
+import {
+  refreshSource,
+  initMind,
+  updateMind,
+  showResearch,
+  openRoots,
+  runMind,
+  mindTrip,
+  traceFlight,
+} from './mind-ui.js'
 import { journey } from './lab.js'
 import { metric, control, actions } from './instruments.js'
 import { id, add, home, Graph, math, clamp } from './core.js'
@@ -105,6 +117,7 @@ function pinHTML(n) {
 }
 let latestView = ''
 function overlay() {
+  if (mindGraph(app.graph)) updateMind()
   const c = view.camera,
     z = c.z
   const { W, H, scale } = size()
@@ -128,24 +141,26 @@ function overlay() {
       b.style.left = p.x + 'px'
       b.style.top = p.y + 'px'
     }
-  const globalZoom = app.graph
-    .path(view.space)
+  const globalZoom = visualPath()
     .slice(1)
     .reduce((a, n) => (a * 1600) / n.w, z)
-  $('level').textContent =
-    globalZoom < 10
-      ? Math.round(globalZoom * 100) + '%'
-      : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(
-          globalZoom
-        ) + '×'
+  $('level').textContent = !Number.isFinite(globalZoom)
+    ? '∞'
+    : globalZoom > 1e12
+      ? globalZoom.toExponential(1) + '×'
+      : globalZoom < 10
+        ? Math.round(globalZoom * 100) + '%'
+        : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(
+            globalZoom
+          ) + '×'
   const stamp = [view.space, c.x, c.y, c.z, view.selected, app.graph.rev, W, H].join('|')
   if (stamp === latestView || !app.ready) return
   latestView = stamp
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
     localStorage.setItem(
-      'ic-view-astral',
-      JSON.stringify({ space: view.space, camera: view.camera })
+      mindGraph(app.graph) ? 'ic-view-mind' : 'ic-view-astral',
+      JSON.stringify({ space: view.space, camera: view.camera, chain: view.chain })
     )
     shareView()
   }, 230)
@@ -160,7 +175,7 @@ function refresh() {
   if (!getN(view.selected)) view.selected = null
   $('crumb').innerHTML =
     (root.parent
-      ? btn('back', 'chevron-left', 'Parent world') + btn('go:sea', 'orbit', 'Astral Cooperative')
+      ? btn('back', 'chevron-left', 'Parent world') + btn('go:sea', 'orbit', getN('sea').name)
       : '') +
     btn(
       'places',
@@ -168,9 +183,9 @@ function refresh() {
       'Navigate worlds',
       '<span class="ellipsis">' + esc(root.name) + '</span>' + icon('chevron-down')
     )
-  const list = content(root.id).filter(
-    (n) => portal(n) && n.kind !== 'room' && !n.id.startsWith('tram-')
-  )
+  const list = content(root.id)
+    .filter((n) => !isThought(n))
+    .filter((n) => portal(n) && n.kind !== 'room' && !n.id.startsWith('tram-'))
   const markup = list.map(pinHTML).join('')
   if (pins !== markup) {
     pins = markup
@@ -309,9 +324,11 @@ async function openPanel(name) {
             entry(
               n,
               'inspect',
-              btn('toggle:' + n.id, n.hidden ? 'eye-off' : 'eye', 'Show or hide') +
-                btn('lock:' + n.id, n.locked ? 'lock' : 'lock-open', 'Lock or unlock') +
-                btn('raise:' + n.id, 'chevrons-up', 'Bring to front')
+              n.generated
+                ? btn('into:' + n.id, 'arrow-up-right', 'Enter')
+                : btn('toggle:' + n.id, n.hidden ? 'eye-off' : 'eye', 'Show or hide') +
+                    btn('lock:' + n.id, n.locked ? 'lock' : 'lock-open', 'Lock or unlock') +
+                    btn('raise:' + n.id, 'chevrons-up', 'Bring to front')
             )
           )
           .join('') +
@@ -455,13 +472,23 @@ async function openPanel(name) {
 }
 function menu() {
   const items = [
+    ...(globalThis.IC_MODULES
+      ? [
+          [
+            'switchWorld',
+            'waypoints',
+            mindGraph(app.graph) ? 'Open Astral Cooperative' : 'Explore vector workspace',
+          ],
+          null,
+        ]
+      : []),
     ['blank', 'file-plus', 'New blank canvas'],
     ['new', 'orbit', 'New portal', 'P'],
     ['dashboard', 'chart-line', 'Add live panel'],
     ['building', 'boxes', 'Add a building'],
     null,
     ['export', 'download', 'Save artwork as PNG'],
-    ['exportfile', 'file-down', 'Export world'],
+    ['exportfile', 'file-down', mindGraph(app.graph) ? 'Export local annotations' : 'Export world'],
     ['import', 'file-up', 'Import as branch'],
     null,
     ['status', 'activity', 'Activity'],
@@ -496,7 +523,7 @@ async function startTour() {
   choose('hand')
   tour = true
   const code = ++active
-  const steps = [...journey, 'sea'].filter((k) => getN(k))
+  const steps = (mindGraph(app.graph) ? mindTrip() : [...journey, 'sea']).filter((k) => getN(k))
   try {
     for (const [i, key] of steps.entries()) {
       if (active !== code) break
@@ -510,6 +537,25 @@ async function startTour() {
 }
 async function exportWorld() {
   const snapshot = structuredClone(app.graph.snapshot())
+  if (mindGraph(app.graph)) {
+    snapshot.nodes = snapshot.nodes.filter((n) => !n.generated)
+    const ids = new Set(snapshot.nodes.map((n) => n.id))
+    for (const n of snapshot.nodes)
+      if (!ids.has(n.parent)) {
+        n.origin = n.parent
+        n.parent = 'sea'
+      }
+    snapshot.nodes.unshift({
+      id: 'sea',
+      name: 'Annotations',
+      kind: 'space',
+      parent: null,
+      x: 0,
+      y: 0,
+      w: 1600,
+      h: 900,
+    })
+  }
   for (const n of snapshot.nodes)
     for (const k of ['src', 'art'])
       if (/^[a-f0-9]{64}$/.test(n[k])) {
@@ -572,9 +618,46 @@ async function action(key) {
     return
   }
   $('popover').hidden = true
+  if (mindGraph(app.graph)) {
+    if (['apps', 'places', 'index', 'source'].includes(act)) {
+      close()
+      return showResearch(act === 'source' ? arg || view.space : null)
+    }
+    if (act === 'flight') {
+      close()
+      return traceFlight(arg, key.split(':')[2])
+    }
+    if (act === 'rescan') return refreshSource()
+    if (act === 'map') {
+      close()
+      choose('hand')
+      return openRoots()
+    }
+    if (act === 'up-path') {
+      close()
+      return back()
+    }
+    if (act === 'into' && n) {
+      close()
+      choose('hand')
+      return enter(n)
+    }
+    if (act === 'go' && n?.parent === view.space) {
+      close()
+      choose('hand')
+      return enter(n)
+    }
+    if (act === 'inspect' && n?.generated) return showResearch(arg)
+  }
   if (['apps', 'layers', 'bookmarks', 'places', 'status', 'agent'].includes(act))
     return panel === act ? close() : openPanel(act)
   switch (act) {
+    case 'switchWorld': {
+      const next = new URL(location.href)
+      next.search = mindGraph(app.graph) ? '' : '?mind=1'
+      location.assign(next)
+      return
+    }
     case 'dismiss':
       $('dialog').close()
       break
@@ -602,7 +685,7 @@ async function action(key) {
       choose('hand')
       return fly(arg)
     case 'back':
-      if (now().parent) return fly(now().parent)
+      if (now().parent) return back()
       break
     case 'map':
       close()
@@ -650,7 +733,7 @@ async function action(key) {
     case 'raise':
       return set(n, { order: Date.now() })
     case 'save': {
-      const camera = { ...view.camera },
+      const camera = { ...view.camera, chain: view.chain },
         parent = view.space
       askName(
         'Bookmark this view',
@@ -665,7 +748,7 @@ async function action(key) {
     }
     case 'recall':
       close()
-      return fly(n.parent, n.value)
+      return fly(n.parent, n.value, false, n.value.chain)
     case 'new':
       newObject('space', center())
       break
@@ -716,7 +799,10 @@ async function action(key) {
     case 'help':
       dialog(
         'Controls',
-        '<p>Drag to pan. Pinch or scroll to zoom. Tap an island to visit it. Open Lab apps to fly to an instrument. Use Hand to press its controls. Press Esc to go up one level. Use the map to jump across branches.</p><hr><p>V Select · H Hand · B Brush · E Erase · R Shape · T Text · I Image · P Portal</p><p>Double-click a layer with Select to enter it. Drag its bottom corner to resize. Edit its value in the Object panel.</p><p>0 Reset · F Focus · L Layers · K Bookmarks · M World map · / Ask · ⌘Z Undo</p>'
+        (mindGraph(app.graph)
+          ? '<p>Scroll or pinch toward a detail. Tap a branch to enter. Esc retraces your path. G searches the index. Click the source below your location to read evidence. Use M to move forward through the roots. Try “connections” or “forward” in the prompt.</p><hr>'
+          : '<p>Drag to pan. Pinch or scroll to zoom. Tap an island to visit it. Open Lab apps to fly to an instrument. Use Hand to press its controls. Press Esc to go up one level. Use the map to jump across branches.</p><hr>') +
+          '<p>V Select · H Hand · B Brush · E Erase · R Shape · T Text · I Image · P Portal</p><p>Double-click a layer with Select to enter it. Drag its bottom corner to resize. Edit its value in the Object panel.</p><p>0 Reset · F Focus · L Layers · K Bookmarks · M World map · / Ask · ⌘Z Undo</p>'
       )
       break
     default:
@@ -739,6 +825,10 @@ document.addEventListener('keydown', (e) => {
     return
   }
   if (k === 'escape') {
+    if (mindGraph(app.graph) && !$('panel').hidden) {
+      close()
+      return
+    }
     if (flying || tour) interrupt()
     else if (view.focus) focus(false)
     else if (panel || !$('popover').hidden) close()
@@ -782,6 +872,7 @@ $('ask').onsubmit = (e) => {
   if (!text) return openPanel('agent')
   close()
   $('prompt').value = ''
+  if (mindGraph(app.graph) && runMind(text)) return
   runPrompt(text)
 }
 for (const [input, handler] of [
@@ -812,14 +903,20 @@ async function boot() {
   window.addEventListener('pagehide', () => {
     if (app.ready)
       localStorage.setItem(
-        'ic-view-astral',
-        JSON.stringify({ space: view.space, camera: view.camera })
+        mindGraph(app.graph) ? 'ic-view-mind' : 'ic-view-astral',
+        JSON.stringify({ space: view.space, camera: view.camera, chain: view.chain })
       )
   })
   try {
-    await Promise.all([connect(), prepareArt()])
-    const saved = JSON.parse(localStorage.getItem('ic-view-astral') || 'null')
-    if (saved && getN(saved.space)) jump(saved.space, saved.camera)
+    await connect()
+    if (mindGraph(app.graph)) {
+      initMind()
+      resize()
+    } else await prepareArt()
+    const saved = JSON.parse(
+      localStorage.getItem(mindGraph(app.graph) ? 'ic-view-mind' : 'ic-view-astral') || 'null'
+    )
+    if (saved && getN(saved.space)) jump(saved.space, saved.camera, saved.chain)
     await preload(now())
     refresh()
     for (const n of content(view.space)) preload(n)
