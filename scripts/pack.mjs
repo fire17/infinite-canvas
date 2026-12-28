@@ -12,14 +12,16 @@ const embedded = { wasm: (await readFile('public/lens.wasm')).toString('base64')
 for (const f of await readdir('public/art'))
   embedded[f.split('.')[0]] =
     'data:image/webp;base64,' + (await readFile('public/art/' + f)).toString('base64')
-const html = (await readFile('public/index.html', 'utf8'))
+// Windows runners may check out text files with CRLF. Binary assets stay byte-exact.
+const source = async (name) => (await readFile('public/' + name, 'utf8')).replace(/\r\n?/g, '\n')
+const html = (await source('index.html'))
   .replace(
-    /<link.*\n<link.*<\/head>/,
-    '<style>' + (await readFile('public/studio.css', 'utf8')) + '</style></head>'
+    /<link\b[^>]*>[\s\S]*?<\/head>/,
+    '<style>' + (await source('studio.css')) + '</style></head>'
   )
   .replace(
     './mark.svg',
-    'data:image/svg+xml;base64,' + (await readFile('public/mark.svg')).toString('base64')
+    'data:image/svg+xml;base64,' + Buffer.from(await source('mark.svg')).toString('base64')
   )
   .replace(
     '<script type="module" src="./studio.js"></script>',
@@ -30,6 +32,14 @@ const html = (await readFile('public/index.html', 'utf8'))
       code.outputFiles[0].text +
       '</script>'
   )
+if (
+  !html.includes('<style>:root') ||
+  !html.includes('<script>globalThis.IC_DATA=') ||
+  !html.includes('data:image/svg+xml;base64,') ||
+  /<(?:link|script|img)\b[^>]*(?:src|href)="\.\//.test(html)
+) {
+  throw Error('The offline app still has an external dependency or is missing an embedded resource')
+}
 await mkdir('build/assets', { recursive: true })
 await writeFile('build/assets/index.html', html)
 console.log('Standalone studio · ' + (html.length / 1e6).toFixed(2) + ' MB')
