@@ -1,3 +1,5 @@
+import { seed, plates } from './lab.js'
+export { seed }
 // Scene and nonvisual properties share one graph. Maps are intentionally flat:
 // a 30,000-level route must never recurse through the JavaScript stack.
 export const id = () => crypto.randomUUID()
@@ -12,101 +14,6 @@ export const math = {
 export function convert(c, n, enter) {
   const f = enter ? math.local : math.outer
   return { x: f(c.x, n.x, n.w), y: f(c.y, n.y, n.w), z: c.z * (enter ? n.w / 1600 : 1600 / n.w) }
-}
-export function seed() {
-  const scene = (id, parent, name, x, y, w, art, extra = {}) => ({
-    id,
-    parent,
-    name,
-    kind: 'space',
-    x,
-    y,
-    w,
-    h: (w * 9) / 16,
-    art,
-    value: {},
-    ...extra,
-  })
-  return {
-    rev: 0,
-    nodes: [
-      scene('sea', null, 'Whalehaven', 0, 0, 1600, 'whale'),
-      scene('light', 'sea', 'Lantern Room', 2, -212, 35, 'lantern'),
-      scene('rail', 'light', 'Starline Express', -3, -67, 264, 'stars'),
-      scene('tea', 'rail', 'Midnight Café', 86, -64, 110, 'cafe'),
-      scene('return', 'tea', 'Whalehaven', 195, -8, 545, null, { link: 'sea' }),
-      scene('deep', 'sea', 'Coral City', -224, 84, 28, 'reef'),
-      scene('biologists', 'crew', 'Marine Biology', -105, -2, 196, 'lab', {
-        value: { team: ['Botany', 'Telemetry', 'Coral ecology'] },
-      }),
-      scene('specimen', 'biologists', 'Field notes', 79, 320, 190, null, { theme: 'navy' }),
-      {
-        id: 'samples',
-        parent: 'specimen',
-        kind: 'chart',
-        name: 'Coral observations',
-        x: 0,
-        y: 0,
-        w: 630,
-        h: 370,
-        value: { unit: 'samples', data: [5, 12, 24, 16, 29, 31] },
-      },
-      scene('harbor', 'sea', 'Tide Station', 385, 208, 95, null, { theme: 'navy' }),
-      {
-        id: 'water',
-        parent: 'harbor',
-        name: 'Tide height · sample',
-        kind: 'chart',
-        x: -235,
-        y: 0,
-        w: 440,
-        h: 280,
-        value: {
-          unit: 'm',
-          data: [3, 4, 6, 5, 4, 3, 3.6, 4.1, 5, 6.2, 6, 5.7, 4.3, 3.4, 2.8],
-          simulate: true,
-        },
-      },
-      {
-        id: 'wind',
-        parent: 'harbor',
-        name: 'Wind speed · sample',
-        kind: 'chart',
-        x: 235,
-        y: 0,
-        w: 440,
-        h: 280,
-        value: {
-          unit: 'kn',
-          data: [5, 2, 6, 8, 6, 7, 10, 12, 13, 8, 9, 10, 7, 11],
-          simulate: true,
-        },
-      },
-      {
-        id: 'buoy',
-        parent: 'water',
-        name: 'Buoy 01',
-        kind: 'text',
-        x: 0,
-        y: -295,
-        w: 560,
-        h: 90,
-        color: '#212e4d',
-        value: 'Buoy 01 · North Channel',
-      },
-      {
-        id: 'crew',
-        parent: 'deep',
-        name: 'Research Lab',
-        kind: 'building',
-        x: 15,
-        y: -113,
-        w: 95,
-        h: 95,
-        value: { floors: 3, rooms: 4 },
-      },
-    ].map((n, i) => ({ ...n, order: i, version: 0 })),
-  }
 }
 export function ensure(ok, msg) {
   if (!ok) throw new Error(msg)
@@ -146,6 +53,32 @@ export function check(n) {
         'Invalid ' + k
       )
   ensure(n.w > 0 && n.h > 0 && Number.isFinite(n.x) && Number.isFinite(n.y), 'Missing bounds')
+  if (n.sheet)
+    ensure(
+      Object.hasOwn(plates, n.sheet) && Number.isInteger(n.cell) && plates[n.sheet][n.cell],
+      'Invalid illustration'
+    )
+  if (n.kind === 'app') {
+    const v = n.value
+    ensure(
+      v &&
+        ['wave', 'route', 'bars', 'pulse'].includes(v.mode) &&
+        ['mock', 'external'].includes(v.source),
+      'Invalid instrument'
+    )
+    ensure(
+      [v.base, v.step, v.seed, v.range].every(Number.isFinite) && [1, 3, 10].includes(v.range),
+      'Invalid instrument state'
+    )
+    if (v.source === 'external')
+      ensure(
+        Array.isArray(v.data) &&
+          v.data.length > 0 &&
+          v.data.length <= 8192 &&
+          v.data.every(Number.isFinite),
+        'Instrument needs numeric samples'
+      )
+  }
   if (n.art)
     ensure(
       ['whale', 'lantern', 'stars', 'cafe', 'reef', 'lab'].includes(n.art) || validAsset(n.art),

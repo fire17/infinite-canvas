@@ -120,7 +120,10 @@ export async function connect() {
     })
   } else {
     db = await new Promise((resolve, reject) => {
-      const r = indexedDB.open('infinite-canvas', 1)
+      const r = indexedDB.open(
+        location.search.includes('legacy=1') ? 'infinite-canvas' : 'infinite-canvas-astral',
+        1
+      )
       r.onupgradeneeded = () => r.result.createObjectStore('world')
       r.onsuccess = () => resolve(r.result)
       r.onerror = () => reject(r.error)

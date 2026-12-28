@@ -1,3 +1,5 @@
+import { journey } from './lab.js'
+import { metric, control, actions } from './instruments.js'
 import { id, add, home, Graph, math, clamp } from './core.js'
 import { app, commit, connect, historyStep, canUndo, get, post, storeImage } from './connection.js'
 import {
@@ -12,6 +14,7 @@ import {
   artURL,
   invalidate,
   preload,
+  prepareArt,
 } from './paint.js'
 import { fly, jump, zoom, interrupt, flying } from './navigation.js'
 import { tool, bindInput, choose, setOption, newObject } from './input.js'
@@ -112,18 +115,38 @@ function overlay() {
       const n = getN(b.dataset.key)
       if (!n) continue
       const p = pixel(n)
-      b.hidden = p.x < 0 || p.x > W || p.y < 0 || p.y > H || z * n.w > 1400
+      p.y += n.h * scale * z * 0.49 + 13
+      const width = n.w * scale * z
+      b.hidden =
+        p.x < 0 ||
+        p.x > W ||
+        p.y < 76 ||
+        p.y > H - 72 ||
+        width > W * 0.69 ||
+        width < (journey.includes(n.id) ? 12 : W < 600 ? 40 : 56) ||
+        (W < 600 && n.parent === 'sea' && n.id !== 'light')
       b.style.left = p.x + 'px'
       b.style.top = p.y + 'px'
-      b.classList.toggle('hint', n.id === 'light' && z < 1.5 && p.y > 150 && H > 600)
     }
-  $('level').textContent = z < 100 ? Math.round(z * 100) + '%' : z.toPrecision(3) + '×'
+  const globalZoom = app.graph
+    .path(view.space)
+    .slice(1)
+    .reduce((a, n) => (a * 1600) / n.w, z)
+  $('level').textContent =
+    globalZoom < 10
+      ? Math.round(globalZoom * 100) + '%'
+      : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(
+          globalZoom
+        ) + '×'
   const stamp = [view.space, c.x, c.y, c.z, view.selected, app.graph.rev, W, H].join('|')
   if (stamp === latestView || !app.ready) return
   latestView = stamp
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
-    localStorage.setItem('ic-view', JSON.stringify({ space: view.space, camera: view.camera }))
+    localStorage.setItem(
+      'ic-view-astral',
+      JSON.stringify({ space: view.space, camera: view.camera })
+    )
     shareView()
   }, 230)
 }
@@ -136,14 +159,18 @@ function refresh() {
   const root = now()
   if (!getN(view.selected)) view.selected = null
   $('crumb').innerHTML =
-    (root.parent ? btn('back', 'chevron-left', 'Parent world') : '') +
+    (root.parent
+      ? btn('back', 'chevron-left', 'Parent world') + btn('go:sea', 'orbit', 'Astral Cooperative')
+      : '') +
     btn(
       'places',
       'map-pin',
       'Navigate worlds',
       '<span class="ellipsis">' + esc(root.name) + '</span>' + icon('chevron-down')
     )
-  const list = content(root.id).filter(portal)
+  const list = content(root.id).filter(
+    (n) => portal(n) && n.kind !== 'room' && !n.id.startsWith('tram-')
+  )
   const markup = list.map(pinHTML).join('')
   if (pins !== markup) {
     pins = markup
@@ -160,6 +187,9 @@ function entry(n, action = 'go', buttons = '') {
   const ic =
     {
       space: 'orbit',
+      app: 'chart-line',
+      station: 'orbit',
+      lens: 'orbit',
       chart: 'chart-line',
       stroke: 'pencil',
       text: 'type',
@@ -247,6 +277,18 @@ function inspect(n) {
     }
   }
 }
+app.control = async (n, i) => {
+  if (n.value.source === 'external' && n.value.mode !== 'route' && i) return
+  await set(n, { value: control(n.value, i) }, n.name + ' · ' + actions(n.value)[i])
+}
+function updateMetrics() {
+  if (panel !== 'apps' || document.hidden) return
+  for (const span of document.querySelectorAll('[data-reading]')) {
+    const n = getN(span.dataset.reading)
+    if (n?.kind === 'app') span.textContent = metric(n)
+  }
+}
+setInterval(updateMetrics, 1000)
 async function openPanel(name) {
   panel = name
   $('popover').hidden = true
@@ -289,6 +331,57 @@ async function openPanel(name) {
           ? items.map((n) => entry(n, 'recall', btn('delete:' + n.id, 'trash', 'Delete'))).join('')
           : '<p>Keep the exact zoom and position of a place you want to revisit.</p>')
     )
+  }
+  if (name === 'apps') {
+    const apps = all().filter((n) => n.kind === 'app')
+    box(
+      'panel',
+      'Lab apps',
+      '<p>' +
+        apps.length +
+        ' instruments · Simulated data unless marked Feed. Select an instrument to zoom to its controls.</p>' +
+        btn('launch', 'sparkles', 'Launch a probe', 'Launch a probe', 'blue wide') +
+        (getN('crew')
+          ? btn('go:crew', 'boxes', 'Open workrooms', 'Open workrooms', 'soft wide')
+          : '') +
+        '<input type="search" id="findApp" class="field" placeholder="Find an app or station…"><div id="instruments"></div>'
+    )
+    function render(q = '') {
+      const groups = new Map()
+      for (const n of apps) {
+        const station = app.graph.path(n.id)[1].name
+        if (!(station + ' ' + n.name).toLowerCase().includes(q.toLowerCase())) continue
+        if (!groups.has(station)) groups.set(station, [])
+        groups.get(station).push(n)
+      }
+      $('instruments').innerHTML =
+        Array.from(
+          groups,
+          ([station, items]) =>
+            '<h3>' +
+            esc(station) +
+            '</h3>' +
+            items
+              .map((n) =>
+                btn(
+                  'go:' + n.id,
+                  null,
+                  n.name,
+                  '<span>' +
+                    esc(n.name) +
+                    (n.value.source === 'external' ? ' · Feed' : '') +
+                    '</span><small data-reading="' +
+                    n.id +
+                    '"></small>',
+                  'reading'
+                )
+              )
+              .join('')
+        ).join('') || '<p>No matching app.</p>'
+      updateMetrics()
+    }
+    $('findApp').oninput = (e) => render(e.target.value)
+    render()
   }
   if (name === 'places') {
     const route = app.graph.path(view.space)
@@ -403,13 +496,13 @@ async function startTour() {
   choose('hand')
   tour = true
   const code = ++active
-  const steps = ['sea', 'light', 'rail', 'tea', 'return'].filter((k) => getN(k))
+  const steps = [...journey, 'sea'].filter((k) => getN(k))
   try {
     for (const [i, key] of steps.entries()) {
       if (active !== code) break
       showRoute('Tour  ' + (i + 1) + ' / ' + steps.length + '   ·   ' + getN(key).name, interrupt)
-      await fly(key, home(), true)
-      await delay(i === 0 ? 700 : 1500)
+      await fly(key, undefined, true)
+      await delay(i === 0 ? 700 : key === 'canvas-feed' ? 2800 : 900)
     }
   } finally {
     if (code === active) app.stopTour()
@@ -453,6 +546,9 @@ async function importWorld(file) {
         id: keys.get(n.id),
         data: {
           ...n,
+          ...(n.kind === 'monitor'
+            ? { value: { ...n.value, target: keys.get(n.value?.target) } }
+            : {}),
           parent: keys.get(n.parent) || view.space,
           ...(n.id === 'sea'
             ? { ...center(), w: 230 / view.camera.z, h: 130 / view.camera.z }
@@ -476,7 +572,7 @@ async function action(key) {
     return
   }
   $('popover').hidden = true
-  if (['layers', 'bookmarks', 'places', 'status', 'agent'].includes(act))
+  if (['apps', 'layers', 'bookmarks', 'places', 'status', 'agent'].includes(act))
     return panel === act ? close() : openPanel(act)
   switch (act) {
     case 'dismiss':
@@ -496,6 +592,11 @@ async function action(key) {
     case 'setopt':
       setOption(arg)
       break
+    case 'launch':
+      interrupt()
+      close()
+      choose('hand')
+      return runPrompt('Launch a probe', true)
     case 'go':
       close()
       choose('hand')
@@ -615,7 +716,7 @@ async function action(key) {
     case 'help':
       dialog(
         'Controls',
-        '<p>Drag to pan. Pinch or scroll over a white point to travel inside it. Press Esc to go up one level. Use the map to jump across branches.</p><hr><p>V Select · H Hand · B Brush · E Erase · R Shape · T Text · I Image · P Portal</p><p>Double-click a layer with Select to enter it. Drag its bottom corner to resize. Edit its value in the Object panel.</p><p>0 Reset · F Focus · L Layers · K Bookmarks · M World map · / Ask · ⌘Z Undo</p>'
+        '<p>Drag to pan. Pinch or scroll to zoom. Tap an island to visit it. Open Lab apps to fly to an instrument. Use Hand to press its controls. Press Esc to go up one level. Use the map to jump across branches.</p><hr><p>V Select · H Hand · B Brush · E Erase · R Shape · T Text · I Image · P Portal</p><p>Double-click a layer with Select to enter it. Drag its bottom corner to resize. Edit its value in the Object panel.</p><p>0 Reset · F Focus · L Layers · K Bookmarks · M World map · / Ask · ⌘Z Undo</p>'
       )
       break
     default:
@@ -710,11 +811,14 @@ async function boot() {
   window.addEventListener('resize', resize)
   window.addEventListener('pagehide', () => {
     if (app.ready)
-      localStorage.setItem('ic-view', JSON.stringify({ space: view.space, camera: view.camera }))
+      localStorage.setItem(
+        'ic-view-astral',
+        JSON.stringify({ space: view.space, camera: view.camera })
+      )
   })
   try {
-    await connect()
-    const saved = JSON.parse(localStorage.getItem('ic-view') || 'null')
+    await Promise.all([connect(), prepareArt()])
+    const saved = JSON.parse(localStorage.getItem('ic-view-astral') || 'null')
     if (saved && getN(saved.space)) jump(saved.space, saved.camera)
     await preload(now())
     refresh()
