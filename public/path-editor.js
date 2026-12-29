@@ -9,6 +9,7 @@ import { clamp } from './core.js'
 export function pathEditor(select, save) {
   const layer = document.createElement('div')
   layer.id = 'storyPath'
+  layer.hidden = true
   document.querySelector('#hud').before(layer)
   let data, selected, owner, drag
   let lastStamp
