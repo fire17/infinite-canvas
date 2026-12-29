@@ -1,3 +1,4 @@
+import { surface } from './boards.js'
 import { probe } from './probe.js'
 import { app, commit, post, storeImage } from './connection.js'
 import { add, stroke, clamp } from './core.js'
@@ -16,6 +17,10 @@ function context() {
   const { W, H } = size()
   return {
     space: view.space,
+    canvas: surface(app.graph, view),
+    sourceVersion: app.session.sourceVersion,
+    checked: app.session.refreshed,
+    stale: app.offline || app.session.stale,
     camera: { ...view.camera },
     chain: view.chain,
     width: W,
@@ -25,7 +30,17 @@ function context() {
     selection: view.selected,
     rev: app.graph.rev,
     nodes: content(view.space)
-      .map(({ id, kind, name, x, y, w, h }) => ({ id, kind, name, x, y, w, h }))
+      .map(({ id, kind, name, x, y, w, h, version, value }) => ({
+        id,
+        kind,
+        name: kind === 'reference' ? app.graph.get(value.target)?.name || name : name,
+        x,
+        y,
+        w,
+        h,
+        version,
+        target: kind === 'reference' ? value.target : undefined,
+      }))
       .slice(0, 200),
   }
 }

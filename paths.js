@@ -1,9 +1,9 @@
 // "via" is the placed aperture; id is the live destination that owns its ink.
 // An address can revisit the same object repeatedly without cloning that object.
 export function stepNode(g, n) {
-  if (n?.kind !== 'gateway') return n
+  if (n?.kind !== 'gateway' && n?.kind !== 'reference') return n
   const target = g.get(n.value.target)
-  if (!target) return n
+  if (!target || target.kind === 'reference') return n
   return { ...target, x: n.x, y: n.y, w: n.w, h: n.h, via: n.id }
 }
 export function routeOf(g, view) {
@@ -48,10 +48,19 @@ export function searchMind(graph, q) {
   const matches = []
   for (const n of graph.nodes.values()) {
     if (n.kind === 'gateway' || n.kind === 'bookmark' || n.kind === 'property') continue
-    const name = normalize(n.name),
-      tag = normalize(n.value?.tag)
+    const target = stepNode(graph, n)
+    const name = normalize(target.name),
+      tag = normalize(target.value?.tag)
     const text = normalize(
-      [n.id, name, tag, n.value?.detail, n.value?.tier, n.value?.state, n.value?.source].join(' ')
+      [
+        n.id,
+        name,
+        tag,
+        target.value?.detail,
+        target.value?.tier,
+        target.value?.state,
+        target.value?.source,
+      ].join(' ')
     )
     if (!q.split(/\s+/).every((w) => text.includes(w))) continue
     matches.push({
@@ -93,7 +102,7 @@ export function follow(g, here, dest) {
 // An ordinary child may share a title with an ancestor.
 export function portalInfo(graph, n, path) {
   const gate =
-    n?.kind === 'gateway'
+    n?.kind === 'gateway' || n?.kind === 'reference'
       ? n
       : n?.via
         ? graph.get(n.via)
@@ -102,8 +111,12 @@ export function portalInfo(graph, n, path) {
           : null
   if (!gate) return null
   const target = graph.get(gate.value.target)
-  if (!target) return null
-  const index = path.findLastIndex((a) => a.id === target.id)
+  if (!target || target.kind === 'reference') return null
+  const index = path.findLastIndex(
+    (a, i) =>
+      a.id === target.id &&
+      !(i === 0 && a.id === 'sea' && path[1]?.kind === 'canvas' && !path[1].via)
+  )
   return { target, gate, index, levels: index < 0 ? 0 : path.length - 1 - index }
 }
 export const routeLabel = (info) =>

@@ -58,6 +58,15 @@ export function check(n) {
       Object.hasOwn(plates, n.sheet) && Number.isInteger(n.cell) && plates[n.sheet][n.cell],
       'Invalid illustration'
     )
+  if (n.kind === 'canvas') ensure(n.parent === 'sea', 'A canvas must be a top-level workspace')
+  if (n.kind === 'reference')
+    ensure(
+      typeof n.value?.target === 'string' &&
+        /^[\w-]{1,90}$/.test(n.value.target) &&
+        n.id !== n.value.target,
+      'Invalid linked object'
+    )
+  if (n.kind === 'imprint') ensure(/^#[a-f0-9]{6}$/i.test(n.value?.tone), 'Missing snapshot tone')
   if (n.kind === 'app') {
     const v = n.value
     ensure(

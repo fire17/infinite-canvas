@@ -261,7 +261,7 @@ function draw() {
   thumbnails()
 }
 function stamp() {
-  return [active()?.id, graph().rev, active()?.version].join('/')
+  return [active()?.id, graph().rev, active()?.version, app.session.sourceVersion].join('/')
 }
 export function refreshStory() {
   if (panel && !panel.hidden && !busy && lastStamp !== stamp()) draw()

@@ -1,3 +1,4 @@
+import { crossTools, freshButton } from './board-ui.js'
 import { app, post } from './connection.js'
 import { invalidate, view, content } from './paint.js'
 import { statusInk } from './synapse.js'
@@ -11,6 +12,7 @@ const find = (q) => searchMind(app.graph, q)
 const meta = (n) =>
   [n.value?.tag, n.value?.state, n.value?.tier, n.value?.date].filter(Boolean).join(' · ')
 function row(n, caption) {
+  if (n.kind === 'reference') n = { ...n, name: stepNode(app.graph, n).name }
   const local = n.parent === view.space
   const info = portalInfo(app.graph, n, visualPath())
   if (info) caption = routeLabel(info)
@@ -118,7 +120,9 @@ export function showResearch(id = null, q = '') {
         .map((a) => btn('go:' + a.id, null, a.name, esc(a.name)))
         .join('›') +
       '</div>' +
-      '<article dir="auto"><h2>' +
+      '<article data-research="' +
+      esc(id) +
+      '" dir="auto"><h2>' +
       esc(n.name) +
       '</h2><small>' +
       esc(meta(n)) +
@@ -149,6 +153,7 @@ export function showResearch(id = null, q = '') {
           '</section>'
         : '') +
       (n.id === 'sea' ? summary() : btn('go:' + n.id, 'orbit', 'Focus', 'Focus', 'wide blue')) +
+      crossTools(n) +
       (items.length
         ? '<h3>Inside · ' +
           items.length +
@@ -218,13 +223,16 @@ export function updateMind() {
   const text =
     here.id === 'sea'
       ? v.projects + ' ' + v.unit + ' · ' + v.edges + ' links · ' + v.date
-      : 'Depth ' + n + '  ·  ' + (here.value?.state || here.value?.source || here.name)
+      : here.kind === 'canvas'
+        ? (here.value?.source || 'Canvas') + ' · ' + (v.date || '')
+        : 'Depth ' + n + '  ·  ' + (here.value?.state || here.value?.source || here.name)
   $('lensInfo').innerHTML = btn(
     'source:' + here.id,
     null,
     'Source & paths',
     '<b></b><span>' + esc(text) + '</span>' + icon('chevron-right')
   )
+  if (here.id === 'sea' || here.kind === 'canvas') $('lensInfo').innerHTML += freshButton()
   const outgoing = content(here.id)
     .map((n) => [n, portalInfo(app.graph, n, path)])
     .find(([, i]) => i?.index >= 0)

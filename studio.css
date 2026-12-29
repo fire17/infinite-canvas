@@ -1875,3 +1875,360 @@ body:has(#framePicker) :is(#hud, #pins),
 #storyPath:not([hidden]) ~ #hud #lensInfo {
   visibility: hidden;
 }
+
+/* Canvas gallery, cross-canvas picker and linked source controls */
+#dialog.canvasLibrary {
+  width: min(854px, 94vw);
+  color: #173833;
+  background: #f6f5ef;
+  border-radius: 14px;
+  padding: 24px;
+  --blue: #184943;
+  font:
+    500 14px 'DM Sans',
+    sans-serif;
+}
+#dialog.canvasLibrary h2 {
+  font:
+    540 30px 'Fraunces',
+    serif;
+  letter-spacing: -0.7px;
+}
+.canvasLibrary button {
+  border-radius: 7px;
+}
+.canvasLibrary button:hover:enabled {
+  background: #dfe8e0;
+}
+.canvasLibrary .boardPrimary {
+  background: #174640;
+  color: #f5f5ec;
+  padding-inline: 15px;
+}
+.canvasLibrary .boardPrimary:hover:enabled {
+  background: #27665c;
+}
+.canvasLibrary .field {
+  color: #173833;
+  background: white;
+  padding: 9px 12px;
+  min-width: 0;
+  border: 1px solid #c8d5ca;
+  border-radius: 7px;
+}
+.boardTools,
+.boardStatus,
+.boardFoot,
+#boardChosen {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.boardTools {
+  margin: 14px 0;
+}
+.boardTools button:not(.boardPrimary) {
+  border: 1px solid #c0cec3;
+}
+.boardGrid,
+.compareGrid,
+.boardPair {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.boardCard,
+.compareGrid section {
+  position: relative;
+  min-width: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #ccd7cc;
+}
+.boardCard.current {
+  outline: 2px solid #2c7967;
+}
+button.boardCover {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  height: auto;
+  padding: 0 0 8px;
+  align-items: stretch;
+  white-space: normal;
+  text-align: start;
+}
+.boardCover [data-preview] {
+  aspect-ratio: 16/9;
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid #d6dfd5;
+}
+.boardCover canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.boardCover strong,
+.boardCover small {
+  margin: 10px 12px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.boardCover strong {
+  font:
+    560 19px 'Fraunces',
+    serif;
+}
+.boardCover small,
+.canvasLibrary small {
+  color: #506861;
+  font-size: 12px;
+}
+.boardCover small {
+  margin-top: 3px;
+}
+.boardFoot {
+  padding: 2px 7px 7px;
+  gap: 0;
+  justify-content: flex-end;
+}
+.boardFoot span {
+  color: #357663;
+  margin-right: auto;
+  font-size: 12px;
+  padding-left: 5px;
+}
+.boardFoot button {
+  height: 31px;
+  padding-inline: 7px;
+}
+.boardFoot button svg {
+  width: 16px;
+  height: 16px;
+}
+.boardStatus {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid #cbd6cc;
+  font-size: 13px;
+}
+.boardStatus .freshLink {
+  margin-left: auto;
+}
+#dialog.comparing {
+  width: min(1220px, 96vw);
+}
+.compareGrid,
+.boardPair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 15px 0;
+}
+#dialog.transferBoard {
+  width: min(640px, 95vw);
+}
+.boardPair label {
+  font-size: 13px;
+  color: #405b53;
+  min-width: 0;
+}
+#boardTrail {
+  overflow-x: auto;
+  white-space: nowrap;
+  margin: 6px 0;
+}
+#boardTrail button {
+  font-size: 13px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#boardRows {
+  min-height: 88px;
+  max-height: min(32dvh, 340px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-block: 1px solid #c5d1c6;
+}
+.boardRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid #c5d1c680;
+}
+.boardRow button:first-child {
+  flex: 1;
+  min-width: 0;
+  justify-content: start;
+  height: 44px;
+}
+.boardRow button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.boardRow button small {
+  margin-left: auto;
+}
+.boardRow i {
+  display: flex;
+  flex: none;
+  border: 1px solid #b5c6b8;
+  align-items: center;
+  justify-content: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 6px;
+}
+.boardRow button[aria-pressed='true'] i {
+  background: #174640;
+  color: white;
+}
+.boardRow svg {
+  width: 15px;
+}
+#boardChosen {
+  max-height: 78px;
+  overflow: auto;
+  margin-top: 8px;
+}
+#boardChosen button {
+  background: #e2ebdf;
+  max-width: 100%;
+  overflow: hidden;
+  justify-content: start;
+  text-overflow: ellipsis;
+  height: 29px;
+  font-size: 12px;
+}
+#boardChosen svg {
+  width: 14px;
+  flex: none;
+}
+.boardError,
+.stale {
+  color: #a53a21;
+}
+#hud #lensInfo button.stale {
+  color: #ffc39f;
+}
+.sendTools {
+  justify-content: end;
+}
+.transferHelp {
+  display: block;
+}
+.crossTools button {
+  justify-content: start;
+  overflow: hidden;
+}
+#hud #lensInfo .freshLink svg {
+  width: 14px;
+}
+@media (max-width: 1279px) {
+  #hud header .brand s,
+  #hud header .brand button:is([data-do='undo'], [data-do='redo']) {
+    display: none;
+  }
+}
+@media (max-width: 1280px) {
+  #hud header .brand b {
+    display: none;
+  }
+}
+@media (max-width: 1000px) {
+  #hud header .brand [data-board] span {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .boardGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .compareGrid {
+    grid-template-columns: 1fr;
+  }
+  #dialog.canvasLibrary {
+    padding: 16px;
+  }
+  .boardTools {
+    gap: 5px;
+  }
+  .boardTools button {
+    font-size: 13px;
+  }
+  .boardCover strong {
+    font-size: 16px;
+  }
+  .boardFoot {
+    padding-inline: 2px;
+  }
+  .boardFoot span {
+    display: none;
+  }
+  .boardPair {
+    gap: 8px;
+  }
+  #hud #lensInfo .freshLink {
+    display: none;
+  }
+}
+@media (max-width: 440px) {
+  #hud header .brand button[data-board] {
+    padding: 0 5px;
+    width: 29px;
+  }
+  #hud header .brand i {
+    display: none;
+  }
+  #hud header .brand button[data-do='menu'] {
+    padding-inline: 4px;
+  }
+  #hud header .actions button[data-do='record'] {
+    display: none;
+  }
+  .boardRow small {
+    display: none;
+  }
+  .boardStatus .freshLink {
+    margin-left: 0;
+  }
+}
+#sourceLogList {
+  max-height: 43dvh;
+  overflow-y: auto;
+  margin: 16px 0;
+}
+#sourceLogList button,
+#sourceLogList > div {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+  height: auto;
+  padding: 10px 8px;
+  border-top: 1px solid #c5d1c6;
+  white-space: normal;
+}
+#sourceLogList small,
+#sourceLogList strong {
+  display: block;
+}
+#sourceLogList > div {
+  display: block;
+  opacity: 0.75;
+}
+#sourceLogList svg {
+  flex: none;
+}
+@media (max-width: 440px) {
+  .boardFoot button {
+    width: 24px;
+    padding: 3px;
+  }
+}
