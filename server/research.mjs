@@ -9,10 +9,15 @@ import { createHash } from 'node:crypto'
 async function project() {
   if (process.env.IC_PROJECTION) return readFile(process.env.IC_PROJECTION, 'utf8')
   if (process.env.IC_MODULES) return JSON.stringify(await modules())
+  // A busy host can spend much of the deadline waiting for CPU. Keep a
+  // hard upper limit even when the operator increases the reader budget.
+  const requested = Number(process.env.IC_RESEARCH_TIMEOUT_MS)
+  const timeout =
+    Number.isSafeInteger(requested) && requested > 0 ? Math.min(300000, requested) : 40000
   const { stdout } = await promisify(execFile)(
     'python3',
     ['-I', '-B', fileURLToPath(new URL('./research.py', import.meta.url))],
-    { timeout: 40000, maxBuffer: 12e6 }
+    { timeout, maxBuffer: 12e6 }
   )
   return stdout
 }

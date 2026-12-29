@@ -15,7 +15,17 @@ test('privileged commands, simultaneous writers, event replay and durable restar
   let child
   const start = async () => {
     child = spawn(process.execPath, ['server/start.mjs'], {
-      env: { ...process.env, PORT: port, IC_HOME: dir, IC_PROVIDERS: '', IC_WAYZ_MAP: '' },
+      // Always exercise the editable fixture, even from a research shell.
+      env: {
+        ...process.env,
+        PORT: port,
+        IC_HOME: dir,
+        IC_PROVIDERS: '',
+        IC_WAYZ_MAP: '',
+        IC_MODULES: '',
+        IC_PROJECTION: '',
+        IC_RESEARCH_ADAPTER: '',
+      },
     })
     child.stderr.pipe(process.stderr)
     await Promise.race([
