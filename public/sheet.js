@@ -1,6 +1,6 @@
 import { stepNode } from './paths.js'
 
-const title = 'Fraunces, Georgia, serif',
+const title = '"DM Sans", Arial, sans-serif',
   font = '"DM Sans", Arial, sans-serif'
 function text(g, s, x, y, px, ink, max = 470, face = font, weight = 520, align = 'left') {
   if (s == null) return
@@ -18,10 +18,10 @@ function bar(g, x, y, w, h, ink) {
 }
 function briefing(g, graph, n) {
   const root = n.value?.head || graph.get('sea').value
-  const ink = '#173732',
-    muted = '#47645b',
-    line = '#a1ad99',
-    hot = '#a94128'
+  const ink = '#17233a',
+    muted = '#495775',
+    line = '#b0bcd1',
+    hot = '#5646be'
   const slots = graph.children(n.id).filter((a) => a.value?.slot != null)
   const cover = stepNode(
     graph,
@@ -39,7 +39,7 @@ function briefing(g, graph, n) {
     font,
     720
   )
-  text(g, n.name, -625, -253, 64, ink, 640, title, 490)
+  text(g, n.name, -625, -253, 64, ink, 640, title, 680)
   text(g, root.date, 645, -307, 17, muted, 250, font, 580, 'right')
   const items = [
     [root.projects, root.unit],
@@ -48,7 +48,7 @@ function briefing(g, graph, n) {
   ]
   for (const [i, [value, unit]] of items.entries()) {
     const x = 135 + i * 185
-    text(g, value, x, -250, 41, ink, 89, title, 490)
+    text(g, value, x, -250, 41, ink, 89, title, 680)
     text(g, unit, x + 83, -245, 17, muted, 89)
   }
   bar(g, -622, -198, 1267, 1.7, ink)
@@ -56,7 +56,7 @@ function briefing(g, graph, n) {
   if (cover) {
     text(
       g,
-      '01    /    ' + (cover.value?.metric || 0) + ' ' + root.unit,
+      cover.name + '    /    ' + (cover.value?.metric || 0) + ' ' + root.unit,
       -360,
       307,
       16,
@@ -85,14 +85,14 @@ function briefing(g, graph, n) {
       font,
       620
     )
-    text(g, cut(t.name, 45), 133, y - 12, 29, ink, 462, title, 555)
+    text(g, cut(t.name, 45), 133, y - 12, 29, ink, 462, title, 665)
     text(g, '↗', 641, y - 13, 27, hot, 37, font, 600, 'right')
     if (v.counts?.arrived != null && v.counts?.waiting != null) {
       const a = v.counts.arrived,
         b = v.counts.waiting,
         total = a + b
-      bar(g, 133, y + 22, 489, 8, '#d99463')
-      bar(g, 133, y + 22, (489 * a) / Math.max(1, total), 8, '#397566')
+      bar(g, 133, y + 22, 489, 8, '#ff986c')
+      bar(g, 133, y + 22, (489 * a) / Math.max(1, total), 8, '#35776f')
       text(g, a + ' reached     ·     ' + b + ' waiting', 133, y + 50, 17, ink)
       text(
         g,
@@ -116,7 +116,8 @@ function briefing(g, graph, n) {
           (v.metric ?? links.length) + ' ' + (v.unit || root.unit),
           ...links.slice(0, 3).map((l) => l.name),
         ].join('   ·   ')
-      text(g, cut(body, 62), 133, y + 29, 18, muted, 495)
+      for (const [j, row] of wrap(g, body, 490, 2, 18).entries())
+        text(g, row, 133, y + 24 + j * 22, 18, muted, 495)
     }
   }
   bar(g, -622, 318, 1267, 1, line)
@@ -126,12 +127,12 @@ export function sheet(g, n, c, { scale, W, H }, graph) {
     s = scale * c.z,
     x = W / 2 - c.x * s,
     y = H / 2 - c.y * s
-  g.fillStyle = light ? '#f4f1e6' : '#102329'
+  g.fillStyle = light ? '#f6f8fd' : '#090d18'
   g.fillRect(0, 0, W, H)
   g.save()
   const step = 80 * Math.pow(4, Math.ceil(Math.log(0.48 / s) / Math.log(4))) * s
   if (step > 0 && Number.isFinite(x + y + step)) {
-    g.fillStyle = light ? '#6e847444' : '#a1cfc844'
+    g.fillStyle = light ? '#7c87a432' : '#a6acdf44'
     for (let i = x % step; i < W; i += step)
       for (let j = y % step; j < H; j += step) g.fillRect(i, j, 1.6, 1.6)
   }
@@ -167,7 +168,7 @@ export function marker(g, raw, n, x, y, w, selected, compact) {
       : (raw.kind === 'reference' ? '↗   ' : '▣   ') + cut(n.name, 30)
     g.font = '600 12px ' + font
     const pad = Math.min(w + 32, g.measureText(msg).width + 22)
-    g.fillStyle = '#153b39'
+    g.fillStyle = '#212943'
     g.beginPath()
     g.roundRect(x - pad / 2, y + h / 2 + 5, pad, 24, 6)
     g.fill()
@@ -202,9 +203,9 @@ function wrap(g, value, width, max, px) {
 }
 function reading(g, graph, n) {
   const v = n.value?.head || graph.get('sea').value
-  const ink = '#1e3731',
-    muted = '#4b6058',
-    hot = '#934326'
+  const ink = '#17233a',
+    muted = '#495775',
+    hot = '#5646be'
   const slots = graph.children(n.id).filter((a) => a.value?.reading && !a.hidden)
   text(
     g,
@@ -217,7 +218,7 @@ function reading(g, graph, n) {
     font,
     700
   )
-  text(g, n.name, -625, -259, 58, ink, 903, title, 520)
+  text(g, n.name, -625, -259, 58, ink, 903, title, 680)
   text(g, v?.date || '', 637, -302, 17, muted, 238, font, 550, 'right')
   text(
     g,
@@ -241,7 +242,7 @@ function reading(g, graph, n) {
       y = raw.y
     const missing = t.kind === 'reference'
     const k = raw.value.slot
-    bar(g, raw.x - 53, y + 85, 603, 1, '#b5bfb1')
+    bar(g, raw.x - 53, y + 85, 603, 1, '#b0bcd1')
     const meta = [a.source || 'Unavailable', a.state || a.tier].filter(Boolean).join('   ·   ')
     text(g, '0' + k + '    /    ' + cut(meta, 56), x, y - 56, 14, hot, 442, font, 650)
     const rtl = /[\u0590-\u05ff]/.test(t.name)

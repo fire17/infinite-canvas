@@ -35,3 +35,9 @@ A presentation is an ordered set of cameras into the live board. Let a person or
 A person should be able to open the lab graph, read a briefing, collect a few findings and present them from a new canvas. Remember where they were in each place. Show which items are linked, what changed, when the upstream data was collected and when the studio last checked. Keep a deliberate independent copy editable. Preserve local ink when sources move or disappear. Let a person or agent follow links in both directions and inspect a missing source.
 
 The working model is documented in [Canvases](docs/CANVASES.md). Cross-device collaboration between independently hosted studios requires a separate access and replication design.
+
+## Spatial navigation and evidence
+
+A movement should have a legible destination at every frame. Keep a branch fixed in its own coordinate system as the camera approaches. Returning along it should preserve the angle and the selected route. A busy frame or a suspended tab must never cause a camera to skip the rest of its path.
+
+The visual design should let someone answer a real question. Every connection should be traceable to its source. Every mark used to summarize records should help a person enter or understand them. Keep the whiteboard editable at every depth and keep private data on its intended device. The public example should explain its own source tree.

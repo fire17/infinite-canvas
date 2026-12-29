@@ -1,6 +1,6 @@
 {
   "name": "infinite-canvas-studio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -13,6 +13,7 @@
   "scripts": {
     "start": "node server/start.mjs",
     "mind": "node scripts/mind.mjs",
+    "spatial:test": "node test/spatial-browser.mjs",
     "mind:test": "node test/mind-browser.mjs",
     "test": "node --test test/*.test.mjs",
     "build": "node scripts/build.mjs",

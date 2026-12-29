@@ -16,3 +16,5 @@ Use the owner's running instance and its port. The vector studio defaults to 417
 See [vector board details](../../docs/MIND.md) and [agent API](../../docs/API.md).
 
 Treat generated context shortcuts as optional. A relation targeting a visited ancestor is a return. Prefer a direct return to the prior occurrence unless the owner wants another nested visit. The local UI offers Shift-click or an explicit continue button. Use the [presentation skill](../present/SKILL.md) for frame-based tours.
+
+When describing the interactive map, use **Connections** for evidence between regions. A pair groups links in both directions. Read the individual source and destination before asserting direction. Use **Trace link** to traverse the actual relation. Spokes around a collection are record shortcuts. For a walkthrough press **M**, choose a child by name and use **Open on canvas** before editing. Preserve the resulting chain, including any repeated placements.

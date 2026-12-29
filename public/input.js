@@ -100,6 +100,16 @@ export function setOption(k) {
   choose(tool.name)
 }
 function hit(p) {
+  if (tool.name === 'hand' && view.labels?.length && !view.focus) {
+    const { x, y } = pixel(p)
+    const label = view.labels.find(
+      (b) =>
+        Math.abs(x - b.x) <= b.w / 2 &&
+        Math.abs(y - b.y) <= b.h / 2 &&
+        app.graph.get(b.id)?.parent === view.space
+    )
+    if (label) return app.graph.get(label.id)
+  }
   const pad = 7 / (size().scale * view.camera.z)
   return content(view.space)
     .slice()
@@ -205,6 +215,7 @@ export function bindInput() {
       s = size().scale * view.camera.z
     drag = {
       name: mode,
+      shortcut: mode === 'hand' ? app.spoke?.(obj, x, y)?.row.id : null,
       x,
       y,
       p,
@@ -228,12 +239,11 @@ export function bindInput() {
   }
   canvas.onpointermove = (e) => {
     if (!fingers.has(e.pointerId)) {
-      if (app.session.research && tool.name === 'hand' && !drag && e.pointerType === 'mouse') {
-        const n = hit(point(e.clientX, e.clientY))
-        canvas.style.cursor = n && portal(n) ? 'zoom-in' : 'grab'
-        canvas.title = n?.generated
-          ? [n.name, n.value.tag, n.value.detail].filter(Boolean).join(' · ')
-          : ''
+      if (app.hover && tool.name === 'hand' && !drag && e.pointerType === 'mouse') {
+        const pos = point(e.clientX, e.clientY)
+        const n = hit(pos)
+        const line = app.hover(n, pos, e)
+        canvas.style.cursor = line ? 'pointer' : n && portal(n) ? 'zoom-in' : 'grab'
       }
       return
     }
@@ -318,8 +328,10 @@ export function bindInput() {
           Math.abs(p.x) > 34
         )
           app.control(current, p.x > 0 ? 1 : 0)
+        else if (d.shortcut) fly(d.shortcut)
         else if (obj && portal(obj)) enter(obj, e.shiftKey)
         else if (obj?.kind === 'reference' && !obj.generated) app.selected(obj.id)
+        else if (!obj) app.pickBundle?.(p)
       }
     }
     if (name === 'select' && prev && obj)
