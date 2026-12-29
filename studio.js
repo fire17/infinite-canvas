@@ -1,3 +1,5 @@
+import { initStory, refreshStory, storyCommand } from './story.js'
+import { showLayer } from './paint.js'
 import { mindGraph, isThought } from './neural.js'
 import { visualPath, back, enter } from './navigation.js'
 import {
@@ -117,6 +119,8 @@ function pinHTML(n) {
 }
 let latestView = ''
 function overlay() {
+  app.pathPaint?.()
+  app.stagePaint?.()
   if (mindGraph(app.graph)) updateMind()
   const c = view.camera,
     z = c.z
@@ -167,6 +171,7 @@ function overlay() {
 }
 app.overlay = overlay
 function refresh() {
+  refreshStory()
   if (!now()) {
     view.space = 'sea'
     view.camera = home()
@@ -311,7 +316,7 @@ async function openPanel(name) {
   if (name === 'layers') {
     const items = app.graph
       .children(view.space)
-      .filter((n) => n.kind !== 'bookmark')
+      .filter((n) => n.kind !== 'bookmark' && showLayer(n))
       .reverse()
     box(
       'panel',
@@ -637,10 +642,10 @@ async function action(key) {
       close()
       return back()
     }
-    if (act === 'into' && n) {
+    if ((act === 'into' || act === 'repeat') && n) {
       close()
       choose('hand')
-      return enter(n)
+      return enter(n, act === 'repeat')
     }
     if (act === 'go' && n?.parent === view.space) {
       close()
@@ -872,6 +877,7 @@ $('ask').onsubmit = (e) => {
   if (!text) return openPanel('agent')
   close()
   $('prompt').value = ''
+  if (storyCommand(text)) return
   if (mindGraph(app.graph) && runMind(text)) return
   runPrompt(text)
 }
@@ -913,6 +919,13 @@ async function boot() {
       initMind()
       resize()
     } else await prepareArt()
+    initStory(close)
+    Promise.all([
+      document.fonts.load('540 18px Fraunces'),
+      document.fonts.load('570 16px "DM Sans"'),
+    ])
+      .then(invalidate)
+      .catch(() => {})
     const saved = JSON.parse(
       localStorage.getItem(mindGraph(app.graph) ? 'ic-view-mind' : 'ic-view-astral') || 'null'
     )

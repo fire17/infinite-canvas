@@ -310,7 +310,7 @@ export function bindInput() {
           Math.abs(p.x) > 34
         )
           app.control(current, p.x > 0 ? 1 : 0)
-        else if (obj && portal(obj)) enter(obj)
+        else if (obj && portal(obj)) enter(obj, e.shiftKey)
       }
     }
     if (name === 'select' && prev && obj)
@@ -355,7 +355,7 @@ export function bindInput() {
   canvas.ondblclick = (e) => {
     if (tool.name === 'select') {
       const n = hit(point(e.clientX, e.clientY))
-      if (n) fly(n.id)
+      if (n) enter(n, e.shiftKey)
     }
   }
 }

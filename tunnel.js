@@ -1,7 +1,7 @@
 import { app } from './connection.js'
-import { content, portal } from './paint.js'
+import { view, content, portal } from './paint.js'
 import { visualPath, fly } from './navigation.js'
-import { stepNode, via } from './paths.js'
+import { portalInfo, stepNode, via } from './paths.js'
 import { dialog, $, icon } from './ui.js'
 
 const tau = 2 * Math.PI
@@ -102,12 +102,12 @@ export function tunnel() {
       H * 0.5,
       Math.max(W, H) * 0.61
     )
-    space.addColorStop(0, '#242348')
-    space.addColorStop(0.61, '#111128')
-    space.addColorStop(1, '#060914')
+    space.addColorStop(0, '#294344')
+    space.addColorStop(0.61, '#132529')
+    space.addColorStop(1, '#0d1c20')
     g.fillStyle = space
     g.fillRect(0, 0, W, H)
-    for (let i = 0; i < 1250; i++) {
+    for (let i = 0; i < 400; i++) {
       const a = i * 2.39996,
         r = 1.6 + Math.sin(i * 741) * 1.3
       const p = project({
@@ -123,30 +123,33 @@ export function tunnel() {
       if (!point) continue
       g.beginPath()
       g.ellipse(point.x, point.y, sx * point.s * 1.12, sy * point.s * 1.12, 0, 0, tau)
-      g.strokeStyle = '#b09bff22'
+      g.strokeStyle = '#d5e3d72b'
       g.lineWidth = 0.75
       g.stroke()
     }
     const list = [],
       near = [],
       start = { x: 0, y: 0, z: 0 }
-    const add = (parent, items, depth, ancestor) => {
+    const add = (parent, items, depth, ancestor, path = route) => {
       const count = items.length
       for (const [i, n] of items.entries()) {
         const delta = place(i, count),
           point = { x: parent.x + delta.x, y: parent.y + delta.y, z: parent.z + 1 }
-        const tone = n.value?.tone || '#9b8fff',
+        const info = portalInfo(app.graph, n, path),
+          returning = info?.index >= 0,
+          tone = returning ? '#f3bd68' : n.value?.tone || '#b7d9d0',
           ix = depth === 1 ? i : ancestor
         const a = project(point)
-        const entry = { n, point, parent, a, depth, tone, ix, delta }
+        const entry = { returning, n, point, parent, a, depth, tone, ix, delta }
         list.push(entry)
         if (depth === 1 && a) near.push(entry)
         if (
+          (view.loops || !returning) &&
           depth < 3 &&
           list.length < 1450 &&
           (depth === 1 || ix === hot || (depth === 2 && i < 4))
         )
-          add(point, children(n.id), depth + 1, ix)
+          add(point, children(n.id), depth + 1, ix, [...path, n])
       }
     }
     add(start, nodes, 1, 0)
@@ -156,7 +159,7 @@ export function tunnel() {
       const main = depth === 1,
         lit = ix === hot
       if (!main && (a.x < -W || a.x > 2 * W || a.y < -H || a.y > 2 * H)) continue
-      const tracks = main ? 17 : depth === 2 ? 3 : 1
+      const tracks = main ? 6 : depth === 2 ? 3 : 1
       for (let j = 0; j < tracks; j++) {
         const wave = 0.12 * Math.sin(j * 50 + ix * 41)
         g.beginPath()
@@ -192,15 +195,19 @@ export function tunnel() {
       const r = (selected ? 31 : 22) * a.s * Math.min(1, W / 710)
       if (r > W) continue
       circle(g, a.x, a.y, r * 1.6, tone + '15')
-      circle(g, a.x, a.y, r, '#0d1327')
+      circle(g, a.x, a.y, r, '#112626')
       circle(g, a.x, a.y, r, tone, selected ? 2 : 1.3)
       circle(g, a.x, a.y, r * 0.7, tone + '67', 0.8)
       circle(g, a.x, a.y, r * 0.32, tone)
-      const title = n.name.length > 24 ? n.name.slice(0, 23) + '…' : n.name
+      const title = item.returning
+        ? '↶ ' + n.name
+        : n.name.length > 24
+          ? n.name.slice(0, 23) + '…'
+          : n.name
       g.font = (selected ? '650 ' : '530 ') + (W < 650 ? 12 : 15) + 'px system-ui'
       const width = Math.min(W < 650 ? 112 : 215, g.measureText(title).width + 25)
       const y = a.y + r + 21
-      g.fillStyle = '#0a1026f0'
+      g.fillStyle = '#0e2023f0'
       g.beginPath()
       g.roundRect(a.x - width / 2, y - 14, width, 29, 10)
       g.fill()
@@ -219,7 +226,14 @@ export function tunnel() {
       ' BRANCHES'
     $('current').textContent = focus.name
     $('forwardStep').disabled = !nodes[hot]
+    const info = portalInfo(app.graph, nodes[hot], route)
     $('forwardStep').title = nodes[hot]?.name || ''
+    $('forwardStep').innerHTML =
+      info?.index >= 0
+        ? view.loops
+          ? '↻ Continue'
+          : '↶ Back ' + info.levels
+        : 'Enter ' + icon('arrow-up-right')
   }
   function move(reverse) {
     if (travel) return
@@ -231,6 +245,13 @@ export function tunnel() {
     const next = options[hot]
     if (!next) {
       if (reverse) route.push(last)
+      return
+    }
+    const info = portalInfo(app.graph, next, route)
+    if (!reverse && !view.loops && info?.index >= 0) {
+      route.length = info.index + 1
+      hot = px = py = 0
+      draw()
       return
     }
     travel = { shift: place(hot, options.length), t: reverse ? 1 : 0 }

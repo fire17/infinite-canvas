@@ -88,3 +88,30 @@ export function follow(g, here, dest) {
   }
   return { id: dest, chain }
 }
+
+// Only a gateway (or the relation which owns it) can fold a route.
+// An ordinary child may share a title with an ancestor.
+export function portalInfo(graph, n, path) {
+  const gate =
+    n?.kind === 'gateway'
+      ? n
+      : n?.via
+        ? graph.get(n.via)
+        : n?.value?.role === 'relation'
+          ? graph.children(n.id).find((c) => c.kind === 'gateway')
+          : null
+  if (!gate) return null
+  const target = graph.get(gate.value.target)
+  if (!target) return null
+  const index = path.findLastIndex((a) => a.id === target.id)
+  return { target, gate, index, levels: index < 0 ? 0 : path.length - 1 - index }
+}
+export const routeLabel = (info) =>
+  info.index >= 0
+    ? '↶  Back ' +
+      info.levels +
+      ' level' +
+      (info.levels === 1 ? '' : 's') +
+      ' · ' +
+      info.target.name
+    : '↗  Linked · ' + info.target.name
