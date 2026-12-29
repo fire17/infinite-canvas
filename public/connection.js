@@ -1,3 +1,4 @@
+import { sourceChanges } from './boards.js'
 import { buildMind } from './neural.js'
 import { Graph, math } from './core.js'
 export const actor = 'studio-' + crypto.randomUUID().slice(0, 8)
@@ -8,6 +9,7 @@ export const app = {
   actor,
   backend: 'JavaScript',
   session: {},
+  sourceLog: [],
   notify: () => {},
   changed: () => {},
   fly: () => {},
@@ -73,33 +75,57 @@ export async function connect() {
     app.server = true
     app.graph = new Graph(await get('state'))
     const sse = new EventSource('./api/events')
-    let fetching = false
+    let fetching = false,
+      pending = false
     const sync = async () => {
-      if (fetching) return
+      if (fetching) {
+        pending = true
+        return
+      }
       fetching = true
       try {
-        app.session = await get('session')
+        const session = await get('session')
         const state = await get('state')
         if (state.rev >= app.graph.rev) {
-          app.graph = new Graph(state)
+          const next = new Graph(state)
+          if (session.research && session.sourceVersion !== app.session.sourceVersion) {
+            const changes = sourceChanges(app.graph, next, session.changedAt)
+            app.sourceLog = [...changes, ...app.sourceLog].slice(0, 100)
+          }
+          app.session = session
+          app.graph = next
           app.changed()
         }
       } catch {
         app.notify('Waiting for the studio server…')
       } finally {
         fetching = false
+        if (pending) {
+          pending = false
+          sync()
+        }
       }
     }
     sse.addEventListener('research', sync)
-    sse.addEventListener('researchError', () =>
-      app.notify('Refresh failed · keeping the last verified snapshot')
-    )
+    const status = (e) => {
+      const next = JSON.parse(e.data)
+      if (next.sourceVersion !== app.session.sourceVersion || fetching) return sync()
+      const failed = !app.session.stale && next.stale
+      Object.assign(app.session, next)
+      if (failed) app.notify('Refresh failed · keeping the last verified snapshot')
+      app.freshness?.()
+    }
+    sse.addEventListener('checked', status)
+    sse.addEventListener('researchError', status)
     sse.onopen = () => {
-      if (app.offline) sync()
+      const reconnected = app.offline
       app.offline = false
+      app.freshness?.()
+      if (reconnected) sync()
     }
     sse.onerror = () => {
       app.offline = true
+      app.freshness?.()
       app.notify('Reconnecting to studio…')
     }
     sse.addEventListener('beat', (e) => {

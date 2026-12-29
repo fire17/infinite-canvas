@@ -3,15 +3,15 @@
 import { readFile } from 'node:fs/promises'
 import { posix } from 'node:path'
 const groups = [
-  ['Engine', 'core neural paths'],
+  ['Engine', 'core neural paths boards'],
   ['Agents', 'agents probe'],
   ['Navigation', 'navigation atlas tunnel path-editor'],
   ['Sync', 'connection'],
   ['API', 'start providers routes research'],
   ['Instruments', 'instruments lab'],
-  ['Interface', 'ui mind-ui icons'],
+  ['Interface', 'ui mind-ui icons board-ui'],
   ['Studio', 'studio input story story-model stage documents'],
-  ['Renderer', 'paint synapse cosmos'],
+  ['Renderer', 'paint synapse cosmos sheet'],
 ]
 export async function modules() {
   const nodes = [],

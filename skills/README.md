@@ -17,3 +17,4 @@ Open the appropriate SKILL.md in any harness that can run the CLI. For a harness
 * [astral-lab](astral-lab/SKILL.md) — Navigate the cooperative, add instrument stations and feed a live series.
 * [galactic-mind](galactic-mind/SKILL.md) — Search the vector board, verify links, travel and annotate across references.
 * [present](present/SKILL.md) — Build and verify camera paths, revise frames and control presentation destinations.
+* [canvases](canvases/SKILL.md) — Assemble reading boards and move between independent copies and shared sources.

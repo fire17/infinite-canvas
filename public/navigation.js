@@ -1,3 +1,4 @@
+import { isBoard, original, surface } from './boards.js'
 import { portalInfo, via, stepNode, routeOf } from './paths.js'
 import { isThought, mindGraph } from './neural.js'
 import { math, clamp, home, convert } from './core.js'
@@ -16,7 +17,8 @@ export function interrupt() {
   app.stopTour?.()
 }
 export function frame(n) {
-  if (!n?.parent) return home()
+  if (!n?.parent || isBoard(n)) return home()
+  if (n.kind === 'reference') return frame(original(app.graph, n))
   if (isThought(n)) return { x: 0, y: 0, z: size().H > size().W * 1.15 ? 0.76 : 0.413 }
   const z =
     n.kind === 'space'
@@ -40,6 +42,8 @@ export function frame(n) {
   }
 }
 export function jump(id, camera = frame(app.graph.get(id)), chain = null) {
+  if (app.ready && surface(app.graph, view) !== surface(app.graph, { space: id, chain }))
+    app.rememberBoard?.()
   view.chain = chain
 
   view.space = id
@@ -80,7 +84,14 @@ export function enter(n, repeat = false) {
     info = portalInfo(app.graph, n, path)
   if (info?.index >= 0 && !view.loops && !repeat)
     return fly(info.target.id, null, false, path.slice(1, info.index + 1).map(via))
-  if (!mindGraph(app.graph)) return fly(n.id)
+  if (n.kind === 'reference' && !original(app.graph, n)) return app.selected(n.id)
+  if (
+    !mindGraph(app.graph) &&
+    surface(app.graph, view) === 'sea' &&
+    n.kind !== 'reference' &&
+    !path.some((n) => n.via)
+  )
+    return fly(n.id)
   return fly(stepNode(app.graph, n).id, null, false, [...visualPath().slice(1).map(via), n.id])
 }
 async function travel(id, camera, tour, chain, code) {
@@ -90,7 +101,16 @@ async function travel(id, camera, tour, chain, code) {
     : app.graph.path(id).map((n) => stepNode(app.graph, n))
   let split = 0
   while (a[split] && b[split] && via(a[split]) === via(b[split])) split++
-  if (!split) return
+  if (!split) {
+    flying = false
+    return
+  }
+  const board = (p) => (isBoard(p[1]) && !p[1].via ? p[1].id : 'sea')
+  if (board(a) !== board(b)) {
+    flying = false
+    jump(b.at(-1).id, camera || frame(b.at(-1)), b.slice(1).map(via))
+    return
+  }
   view.expanding = new Set([...a, ...b].filter((n) => n.via).map(via))
   const finish = camera || frame(b.at(-1))
   const prefix = (path, i) => path.slice(1, i + 1).map(via)
@@ -130,7 +150,14 @@ export async function fly(id, camera, tour = false, chain = null) {
   const code = ++generation
   flying = true
   view.selected = null
-  if (mindGraph(app.graph)) {
+  if (
+    mindGraph(app.graph) ||
+    surface(app.graph, view) !== 'sea' ||
+    surface(app.graph, { space: id, chain }) !== 'sea' ||
+    app.graph.get(id).kind === 'reference' ||
+    chain?.some((k) => app.graph.get(k)?.kind === 'reference') ||
+    visualPath().some((n) => n.via)
+  ) {
     if (!chain && id === view.space) chain = visualPath().slice(1).map(via)
     if (!chain && app.graph.get(id).parent === view.space) {
       chain = [...visualPath().slice(1).map(via), id]
@@ -169,7 +196,7 @@ app.fly = fly
 function cross(c, dir) {
   const path = visualPath(),
     n = path.at(-1)
-  if (dir < 1 && c.z < frame(n).z * 0.7 && n?.parent) {
+  if (dir < 1 && c.z < frame(n).z * 0.7 && (n?.via || (n?.parent && !isBoard(n)))) {
     const up = convert(c, n, false)
     jump(path.at(-2).id, up, path.slice(1, -1).map(via))
     return true
@@ -178,7 +205,9 @@ function cross(c, dir) {
     for (const child of content(view.space).slice().reverse()) {
       if (
         !portal(child) ||
-        (child.kind === 'gateway' && !view.loops && portalInfo(app.graph, child, path)?.index >= 0)
+        (['gateway', 'reference'].includes(child.kind) &&
+          !view.loops &&
+          portalInfo(app.graph, child, path)?.index >= 0)
       )
         continue
       const v = convert(c, child, true)
@@ -188,7 +217,7 @@ function cross(c, dir) {
         Math.abs(v.x) < 800 &&
         Math.abs(v.y) < (800 * child.h) / child.w
       ) {
-        if (isThought(child) && Math.hypot(v.x, v.y) > 795) continue
+        if (isThought(stepNode(app.graph, child)) && Math.hypot(v.x, v.y) > 795) continue
         jump(stepNode(app.graph, child).id, v, [...path.slice(1).map(via), child.id])
         return true
       }
@@ -208,8 +237,12 @@ export function settlePan() {
   for (let i = 0; i < 64; i++) {
     const n = content(path.at(-1).id).find(
       (n) =>
-        isThought(n) &&
-        !(n.kind === 'gateway' && !view.loops && portalInfo(app.graph, n, path)?.index >= 0) &&
+        isThought(stepNode(app.graph, n)) &&
+        !(
+          ['gateway', 'reference'].includes(n.kind) &&
+          !view.loops &&
+          portalInfo(app.graph, n, path)?.index >= 0
+        ) &&
         Math.hypot(c.x - n.x, c.y - n.y) < n.w * 0.492 &&
         (c.z * n.w) / 1600 >= frame(n).z * 0.9
     )

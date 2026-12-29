@@ -29,3 +29,9 @@ Connect to dated local projections with provenance, while retaining the open-sou
 The map should make genuine depth distinguishable from repeated references. A leaf can simply be a leaf. An outward link should explain where it goes, how far back it leads and how to keep nesting intentionally. Preserve earlier bookmarks and the freedom to take a cyclic route.
 
 A presentation is an ordered set of cameras into the live board. Let a person or agent compose, reorder and present an itinerary without moving its subject. Preserve the hand-drawn board, keyboard navigation, smooth camera travel, comments, presenter privacy and useful offline exports. Treat the public presentation feature comparison in [PRESENT.md](docs/PRESENT.md) as a living backlog. Hosted participation, round-trip editable document layouts and finer animation control remain separate work.
+
+## Multiple canvases and shared knowledge
+
+A person should be able to open the lab graph, read a briefing, collect a few findings and present them from a new canvas. Remember where they were in each place. Show which items are linked, what changed, when the upstream data was collected and when the studio last checked. Keep a deliberate independent copy editable. Preserve local ink when sources move or disappear. Let a person or agent follow links in both directions and inspect a missing source.
+
+The working model is documented in [Canvases](docs/CANVASES.md). Cross-device collaboration between independently hosted studios requires a separate access and replication design.

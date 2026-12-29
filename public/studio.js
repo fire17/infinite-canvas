@@ -1,3 +1,6 @@
+import { initBoards, crossTools, requestedCanvas } from './board-ui.js'
+import { copyOps, remapNode, isBoard, transferable } from './boards.js'
+import { stepNode, routeOf, via } from './paths.js'
 import { initStory, refreshStory, storyCommand } from './story.js'
 import { showLayer } from './paint.js'
 import { mindGraph, isThought } from './neural.js'
@@ -157,7 +160,18 @@ function overlay() {
         : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(
             globalZoom
           ) + '×'
-  const stamp = [view.space, c.x, c.y, c.z, view.selected, app.graph.rev, W, H].join('|')
+  const stamp = [
+    view.space,
+    c.x,
+    c.y,
+    c.z,
+    view.selected,
+    view.chain?.join('/'),
+    app.session.sourceVersion,
+    app.graph.rev,
+    W,
+    H,
+  ].join('|')
   if (stamp === latestView || !app.ready) return
   latestView = stamp
   clearTimeout(saveTimer)
@@ -166,20 +180,41 @@ function overlay() {
       mindGraph(app.graph) ? 'ic-view-mind' : 'ic-view-astral',
       JSON.stringify({ space: view.space, camera: view.camera, chain: view.chain })
     )
+    app.rememberBoard?.()
     shareView()
   }, 230)
 }
 app.overlay = overlay
 function refresh() {
-  refreshStory()
-  if (!now()) {
-    view.space = 'sea'
+  const path = routeOf(app.graph, view)
+  if (
+    !now() ||
+    (view.chain &&
+      (path.length !== view.chain.length + 1 || view.chain.some((k, i) => via(path[i + 1]) !== k)))
+  ) {
+    const board = getN(view.chain?.[0])
+    view.space = isBoard(board) ? board.id : 'sea'
+    view.chain = isBoard(board) ? [board.id] : []
     view.camera = home()
+  }
+  refreshStory()
+  app.freshness?.()
+  if (
+    !$('panel').hidden &&
+    $('panel').querySelector('[data-research]') &&
+    !$('panel').contains(document.activeElement)
+  ) {
+    const id = $('panel').querySelector('[data-research]').dataset.research
+    const y = $('panel').scrollTop
+    if (getN(id)) {
+      showResearch(id)
+      $('panel').scrollTop = y
+    } else close()
   }
   const root = now()
   if (!getN(view.selected)) view.selected = null
   $('crumb').innerHTML =
-    (root.parent
+    (root.parent || view.chain?.length
       ? btn('back', 'chevron-left', 'Parent world') + btn('go:sea', 'orbit', getN('sea').name)
       : '') +
     btn(
@@ -189,7 +224,7 @@ function refresh() {
       '<span class="ellipsis">' + esc(root.name) + '</span>' + icon('chevron-down')
     )
   const list = content(root.id)
-    .filter((n) => !isThought(n))
+    .filter((n) => !isThought(n) && n.kind !== 'reference')
     .filter((n) => portal(n) && n.kind !== 'room' && !n.id.startsWith('tram-'))
   const markup = list.map(pinHTML).join('')
   if (pins !== markup) {
@@ -204,6 +239,8 @@ function refresh() {
 }
 app.changed = refresh
 function entry(n, action = 'go', buttons = '') {
+  if (n.kind === 'reference')
+    n = { ...n, name: '↗ ' + (getN(n.value.target)?.name || 'Missing · ' + n.name) }
   const ic =
     {
       space: 'orbit',
@@ -252,7 +289,8 @@ function inspect(n) {
   box(
     'panel',
     'Object',
-    '<form id="props"><label>Name<input class="field" name="name" required maxlength="150" value="' +
+    crossTools(n) +
+      '<form id="props"><label>Name<input class="field" name="name" required maxlength="150" value="' +
       esc(n.name) +
       '"></label><div class="line">' +
       labels +
@@ -316,7 +354,7 @@ async function openPanel(name) {
   if (name === 'layers') {
     const items = app.graph
       .children(view.space)
-      .filter((n) => n.kind !== 'bookmark' && showLayer(n))
+      .filter((n) => n.kind !== 'bookmark' && !isBoard(n) && showLayer(n))
       .reverse()
     box(
       'panel',
@@ -596,11 +634,12 @@ async function importWorld(file) {
         op: 'add',
         id: keys.get(n.id),
         data: {
-          ...n,
-          ...(n.kind === 'monitor'
-            ? { value: { ...n.value, target: keys.get(n.value?.target) } }
-            : {}),
-          parent: keys.get(n.parent) || view.space,
+          ...remapNode(n, keys),
+          parent: isBoard(n)
+            ? 'sea'
+            : getN(n.origin)?.generated
+              ? n.origin
+              : keys.get(n.parent) || view.space,
           ...(n.id === 'sea'
             ? { ...center(), w: 230 / view.camera.z, h: 130 / view.camera.z }
             : {}),
@@ -623,6 +662,11 @@ async function action(key) {
     return
   }
   $('popover').hidden = true
+  if (act === 'go' && arg === 'sea') {
+    close()
+    choose('hand')
+    return fly('sea', null, false, [])
+  }
   if (mindGraph(app.graph)) {
     if (['apps', 'places', 'index', 'source'].includes(act)) {
       close()
@@ -690,7 +734,7 @@ async function action(key) {
       choose('hand')
       return fly(arg)
     case 'back':
-      if (now().parent) return back()
+      if (now().parent || view.chain?.length) return back()
       break
     case 'map':
       close()
@@ -717,6 +761,17 @@ async function action(key) {
       remove([arg])
       break
     case 'duplicate': {
+      if (transferable(n) && !isBoard(n)) {
+        const ops = copyOps(
+          app.graph,
+          n.id,
+          n.parent,
+          { x: n.x + 30 / view.camera.z, y: n.y, w: n.w, h: n.h },
+          { duplicate: true }
+        )
+        if (await commit(ops, 'Duplicate branch')) selected(ops[0].id)
+        break
+      }
       const op = {
         op: 'add',
         id: id(),
@@ -919,6 +974,8 @@ async function boot() {
       initMind()
       resize()
     } else await prepareArt()
+    app.refreshResearch = refreshSource
+    app.readRecord = showResearch
     initStory(close)
     Promise.all([
       document.fonts.load('540 18px Fraunces'),
@@ -929,7 +986,10 @@ async function boot() {
     const saved = JSON.parse(
       localStorage.getItem(mindGraph(app.graph) ? 'ic-view-mind' : 'ic-view-astral') || 'null'
     )
-    if (saved && getN(saved.space)) jump(saved.space, saved.camera, saved.chain)
+    const initial = requestedCanvas()
+    if (initial) jump(initial.id, home(), initial.id === 'sea' ? [] : [initial.id])
+    else if (saved && getN(saved.space)) jump(saved.space, saved.camera, saved.chain)
+    initBoards(close)
     await preload(now())
     refresh()
     for (const n of content(view.space)) preload(n)

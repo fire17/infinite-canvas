@@ -71,7 +71,13 @@ function emit(type, payload) {
     else p.write(wire)
   }
 }
-let refreshing
+const refreshMs = Math.max(1000, Number(process.env.IC_REFRESH_MS) || 15000)
+let refreshing,
+  stale = false,
+  changedAt = refreshed
+function freshness() {
+  return { refreshed, changedAt, stale, refreshMs, sourceVersion: snapshot?.digest }
+}
 async function refreshResearch() {
   if (refreshing) return refreshing
   refreshing = readResearch()
@@ -81,10 +87,18 @@ async function refreshResearch() {
         // Use the latest annotations after the asynchronous reader has finished.
         graph = compose(next.seed, localRows(), graph.rev)
         snapshot = next
-        emit('research', { updated: Date.now() })
+        changedAt = Date.now()
       }
       refreshed = Date.now()
-      return { changed, refreshed }
+      stale = false
+      emit(changed ? 'research' : 'checked', freshness())
+      return { changed, ...freshness() }
+    })
+    .catch((err) => {
+      errors++
+      stale = true
+      emit('researchError', freshness())
+      throw err
     })
     .finally(() => {
       refreshing = null
@@ -93,12 +107,8 @@ async function refreshResearch() {
 }
 if (research)
   setInterval(() => {
-    if (peers.size)
-      refreshResearch().catch(() => {
-        errors++
-        emit('researchError', {})
-      })
-  }, 60000).unref()
+    if (peers.size) refreshResearch().catch(() => {})
+  }, refreshMs).unref()
 const routes = progress(db, emit)
 setInterval(() => emit('beat', graph.rev), 15000).unref()
 const types = {
@@ -167,7 +177,7 @@ async function handle(req, res) {
     return send({ error: 'Local clients only' }, 403)
   if (req.method === 'GET') {
     if (p === '/api/session')
-      return send({ token, research, refreshed, ...(research ? {} : capabilities()) })
+      return send({ token, research, ...(research ? freshness() : capabilities()) })
     if (p === '/api/state') return send(graph.snapshot())
     if (p === '/api/research' && research) {
       const key = url.searchParams.get('id') || 'sea',
@@ -176,7 +186,7 @@ async function handle(req, res) {
       if (!current) return send({ error: 'Unknown branch' }, 404)
       const brief = ({ id, name, kind, value }) => ({
         id,
-        name,
+        name: kind === 'reference' ? graph.get(value?.target)?.name || name : name,
         kind,
         tag: value?.tag,
         source: value?.source,
@@ -259,6 +269,7 @@ async function handle(req, res) {
         connection: 'keep-alive',
       })
       res.write('event: beat\ndata: ' + graph.rev + '\n\n')
+      if (research) res.write('event: checked\ndata: ' + JSON.stringify(freshness()) + '\n\n')
       peers.add(res)
       res.on('close', () => peers.delete(res))
       return
@@ -283,7 +294,6 @@ async function handle(req, res) {
       try {
         return send(await refreshResearch())
       } catch {
-        errors++
         return send({ error: 'Refresh failed. The previous snapshot is still available.' }, 503)
       }
     }
@@ -364,7 +374,7 @@ async function handle(req, res) {
         'Unknown destination'
       )
       if (data.chain != null) {
-        ensure(research && Array.isArray(data.chain) && data.chain.length < 10000, 'Invalid path')
+        ensure(Array.isArray(data.chain) && data.chain.length < 10000, 'Invalid path')
         const path = routeOf(graph, { space: data.id, chain: data.chain })
         ensure(
           path.length === data.chain.length + 1 &&

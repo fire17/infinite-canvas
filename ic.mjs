@@ -1,5 +1,14 @@
 #!/usr/bin/env node
 import { readFile, writeFile } from 'node:fs/promises'
+import {
+  original,
+  boards,
+  readingOps,
+  createCanvas,
+  transfer,
+  inbound,
+  surface,
+} from './public/boards.js'
 import { metric } from './public/instruments.js'
 import { capture, format, stories, locate, saveStory } from './public/story-model.js'
 import { isThought } from './public/neural.js'
@@ -39,6 +48,47 @@ async function commit(ops, note = cmd, base) {
 }
 try {
   switch (cmd) {
+    case 'reading': {
+      const g = new Graph(await get('state'))
+      await commit(readingOps(g, a[0], a.slice(1)), 'Create reading board', g.rev)
+      break
+    }
+    case 'canvases':
+    case 'canvas':
+    case 'link':
+    case 'copy':
+    case 'references': {
+      const g = new Graph(await get('state'))
+      if (cmd === 'canvases')
+        log(
+          boards(g).map(({ id, name, generated }) => ({
+            id,
+            name,
+            generated: !!generated,
+            layers: g
+              .children(id)
+              .filter((n) => !['canvas', 'property', 'bookmark'].includes(n.kind)).length,
+          }))
+        )
+      else if (cmd === 'references')
+        log(
+          inbound(g, a[0]).map(({ id, parent, name }) => ({
+            id,
+            parent,
+            name,
+            canvas: surface(g, { space: id }),
+          }))
+        )
+      else {
+        if (!a[0]) throw Error('Provide a name or source ID')
+        const ops =
+          cmd === 'canvas'
+            ? [createCanvas(a[0], a[1] === 'paper' ? 'paper' : 'ink')]
+            : transfer(g, [a[0]], a[1], cmd)
+        await commit(ops, cmd + ' · ' + a[0], g.rev)
+      }
+      break
+    }
     case 'stories':
     case 'story':
     case 'frame': {
@@ -56,12 +106,28 @@ try {
         const [title, ...places] = a
         if (!title || !places.length) throw Error('Provide a title and one or more space IDs')
         const frames = places.map((space) => {
-          const n = graph.get(space)
-          if (!n || n.kind === 'gateway') throw Error('Unknown space or unplaced gateway ' + space)
-          const z = !n.parent ? 1 : isThought(n) ? 0.413 : n.kind === 'space' ? 0.84 : 0.63
+          const raw = graph.get(space)
+          const n = original(graph, raw)
+          if (!n || raw.kind === 'gateway')
+            throw Error('Unknown space or unplaced gateway ' + space)
+          const z =
+            !n.parent || n.kind === 'canvas'
+              ? 1
+              : isThought(n)
+                ? 0.413
+                : n.kind === 'space'
+                  ? 0.84
+                  : 0.63
           return capture(
             graph,
-            { space, camera: { x: 0, y: 0, z } },
+            {
+              space: n.id,
+              chain: graph
+                .path(space)
+                .slice(1)
+                .map((m) => m.id),
+              camera: { x: 0, y: 0, z },
+            },
             { notes: n.value?.detail || '' }
           )
         })
@@ -189,6 +255,10 @@ try {
     }
     default:
       console.log(`Infinite Canvas   ·   ic <command>
+canvases | canvas NAME [paper]  list or create workspaces
+link SOURCE DEST | copy SOURCE DEST   link or copy a branch
+references ID                   show linked placements
+reading NAME SOURCE...          arrange 1–6 records on a new reading board
 stories | story TITLE ID...    list stories or create a camera path
 frame STORY_ID NUMBER          fly live viewers to a frame (one-based)
 find QUERY | inside [ID]       search or inspect local research

@@ -119,3 +119,20 @@ node ic.mjs frame STORY_ID 2
 ```
 
 The frame command sends a verified destination to connected clients through the existing go endpoint. The index starts at one. It leaves the presentation UI under local control.
+
+## Canvases and references
+
+Each additional canvas is a top-level object of kind `canvas` under sea. It is absent from the ordinary drawing list of sea. A reference is a placement with its own transform and a destination ID in value.target. Open a placement through its parent chain. The final space ID must equal the resolved target. Use the original ID for edits inside it.
+
+| CLI | Operation |
+| --- | --- |
+| canvases | List studio roots, names and direct layer counts |
+| canvas NAME [paper] | Create a named board. The default background is midnight. |
+| link SOURCE DEST | Place a live reference to an object or whole board |
+| copy SOURCE DEST | Copy a branch with remapped IDs |
+| reading NAME SOURCE... | Build a new linked reading board from up to six records |
+| references ID | List inbound placements and their owning boards |
+
+The CLI builds operations from GET /api/state with [boards.js](../public/boards.js) and commits them via POST /api/ops with an optimistic base revision. Each transfer is one transaction. A request is limited to 10,000 operations and 8 MB of JSON. The browser can undo a transfer made in its own editing session.
+
+GET /api/session includes refreshed, changedAt, stale, refreshMs and sourceVersion for configured sources. Times are Unix milliseconds. The version identifies input content separately from the annotation revision. The event stream sends checked on successful checks without a content change, research on changed data and researchError on failure. On reconnect fetch the session and state even when the edit revision is unchanged. Set IC_REFRESH_MS in milliseconds to adjust the interval, with a minimum of 1,000.

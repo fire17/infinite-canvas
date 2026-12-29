@@ -6,6 +6,10 @@
 
 [Explore the source graph](https://akeyo.io/infinite-canvas/?mind=1) or run `npm run mind` for the local studio on port 4179. Follow an import into another module, draw on the destination and return along the same path. Press **G** for the index, **M** to navigate forward in 3D and **K** to bookmark a view. [Connect local data](docs/MIND.md) or [operate the board from an agent](skills/galactic-mind/SKILL.md).
 
+## Connected canvases
+
+Press **C** to switch or compare boards. **Bring in** can link a live object, copy a complete branch or make a reading board from selected records. [Read the guide](docs/CANVASES.md) or [open the public example](https://akeyo.io/infinite-canvas/?mind=1#canvas=canvas-briefing).
+
 ## Spatial presentations
 
 Choose **Story** on either board. Capture a region, reorder camera stops, move the numbered frames directly on the map or build a path from existing branches. **Present** opens a sample without saving any changes. [Learn the controls, document formats and limitations](docs/PRESENT.md).
@@ -79,6 +83,9 @@ npm run build
 npm run pack
 npm run offline
 npm run e2e
+npm run boards:test
+npm run mind:test
+npm run story:test
 npm run bench
 npm run load
 ```

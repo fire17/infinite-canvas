@@ -26,6 +26,7 @@ jobs:
           npm run e2e
           npm run mind:test
           npm run story:test
+          npm run boards:test
       - name: Linux shell
         if: runner.os == 'Linux'
         run: |

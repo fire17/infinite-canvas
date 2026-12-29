@@ -15,7 +15,10 @@ export function capture(graph, view, overrides = {}) {
     title: graph.get(space).name,
     space,
     camera: { x: camera.x, y: camera.y, z: camera.z },
-    chain: mindGraph(graph) ? routeOf(graph, view).slice(1).map(via) : null,
+    chain:
+      mindGraph(graph) || view.chain?.length || graph.path(view.space)[1]?.kind === 'canvas'
+        ? routeOf(graph, view).slice(1).map(via)
+        : null,
     notes: '',
     seconds: 6,
     ...overrides,
@@ -116,7 +119,10 @@ export function outlineOps(graph, view, title, rows) {
   const cols = Math.ceil(Math.sqrt(rows.length)),
     height = Math.ceil(rows.length / cols)
   const cell = Math.min(1440 / cols, ((765 / height) * 16) / 9)
-  const path = mindGraph(graph) ? routeOf(graph, view).slice(1).map(via).concat(block.id) : null
+  const path =
+    mindGraph(graph) || view.chain?.length || graph.path(view.space)[1]?.kind === 'canvas'
+      ? routeOf(graph, view).slice(1).map(via).concat(block.id)
+      : null
   for (const [i, row] of rows.entries()) {
     const name = String(row.title || 'Topic ' + (i + 1)).slice(0, 140)
     const topic = add(block.id, 'space', name, {

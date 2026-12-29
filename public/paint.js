@@ -1,3 +1,4 @@
+import { surface } from './boards.js'
 import { mindGraph, isThought } from './neural.js'
 import { drawMind } from './synapse.js'
 import { plates } from './lab.js'
@@ -315,7 +316,8 @@ export function drawObject(g, n, c) {
   }
   g.restore()
 }
-const isVisible = (n) => !n.hidden && n.kind !== 'bookmark' && n.kind !== 'property'
+const isVisible = (n) =>
+  n.kind !== 'canvas' && !n.hidden && n.kind !== 'bookmark' && n.kind !== 'property'
 const normal = new WeakMap(),
   expanded = new WeakMap()
 export function showLayer(n) {
@@ -341,7 +343,8 @@ export function content(parent) {
   return sortedLayers.get(children)
 }
 export function portal(n) {
-  if (isThought(n)) return true
+  if (n.kind === 'reference') return !!app.graph.get(n.value.target)
+  if (isThought(n) || n.kind === 'canvas') return true
   return (
     ['space', 'station', 'lens', 'app', 'monitor', 'room', 'building', 'chart'].includes(n.kind) ||
     !!app.graph.byParent.get(n.id)?.size
@@ -375,11 +378,28 @@ export function paint() {
   render(ctx)
   app.overlay?.()
 }
+let refRevision, refGraph, hasRefs
 function render(ctx) {
-  if (mindGraph(app.graph)) {
+  if (!mindGraph(app.graph) && (refGraph !== app.graph || refRevision !== app.graph.rev)) {
+    refGraph = app.graph
+    refRevision = refGraph.rev
+    hasRefs = [...refGraph.nodes.values()].some(
+      (n) => n.kind === 'reference' || n.kind === 'imprint'
+    )
+  }
+  if (mindGraph(app.graph) || surface(app.graph, view) !== 'sea' || hasRefs) {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
-    drawMind(ctx, app.graph, view, size(), content, drawObject)
-    live = content(view.space).some((n) => n.value?.simulate || n.kind === 'building')
+    drawMind(ctx, app.graph, view, size(), content, drawObject, (g, c) => {
+      const { x, y } = pixel({ x: 0, y: 0 }, c)
+      skyChart(g, x, y, scale * c.z)
+      const root = app.graph.get('sea')
+      if (root.art) drawObject(g, root, c)
+    })
+    live =
+      content(view.space).some((n) => {
+        const source = n.kind === 'reference' ? app.graph.get(n.value.target) : n
+        return source?.value?.simulate || ['app', 'monitor', 'building'].includes(source?.kind)
+      }) || ['app', 'monitor', 'building'].includes(app.graph.get(view.space)?.kind)
     return
   }
   const path = app.graph.path(view.space)

@@ -106,6 +106,14 @@ function hit(p) {
     .reverse()
     .find((n) => {
       if (n.locked && (!n.generated || tool.name !== 'hand')) return false
+      if (
+        ['reference', 'imprint'].includes(n.kind) &&
+        n.value.slot > 0 &&
+        p.x >= n.x - 60 &&
+        p.x <= (n.value.reading ? n.x + 553 : 646) &&
+        Math.abs(p.y - n.y) < 73
+      )
+        return true
       if (n.generated && Math.hypot(p.x - n.x, p.y - n.y) > n.w * 0.5) return false
       const dx = p.x - n.x,
         dy = p.y - n.y
@@ -311,6 +319,7 @@ export function bindInput() {
         )
           app.control(current, p.x > 0 ? 1 : 0)
         else if (obj && portal(obj)) enter(obj, e.shiftKey)
+        else if (obj?.kind === 'reference' && !obj.generated) app.selected(obj.id)
       }
     }
     if (name === 'select' && prev && obj)

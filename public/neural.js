@@ -1,6 +1,8 @@
+import { notePlacement } from './boards.js'
 // All node geometry is expressed in the parent's 1600-unit frame. Linked
 // destinations are references, not copies or cyclic containment relationships.
-export const isThought = (n) => n?.kind === 'thought' || n?.kind === 'gateway'
+export const isThought = (n) =>
+  n?.kind === 'imprint' || n?.kind === 'thought' || n?.kind === 'gateway'
 export const mindGraph = (g) => g.get('sea')?.theme === 'mind'
 const palettes = [
   '#83c4aa',
@@ -354,6 +356,61 @@ export function buildMind(data) {
       }
     if (Object.keys(totals).length) v.counts = totals
     return totals
+  }
+  // The briefing is regenerated from the same projection. Its own ID and
+  // placement IDs remain stable so user marks survive a source refresh.
+  const desk = add(
+    'sea',
+    'canvas-briefing',
+    codeMap ? 'Source desk' : 'Lab briefing',
+    { paper: 'paper', layout: 'briefing', source: root.value.source, date: data.date },
+    'canvas'
+  )
+  desk.h = 900
+  const latest = nodes
+    .filter((n) => n.value.role === 'report' && n.value.detail)
+    .sort(
+      (a, b) =>
+        (b.value.date || '').localeCompare(a.value.date || '') ||
+        b.value.links.length - a.value.links.length
+    )[0]
+  const slots = [
+    'sphere-mind',
+    codeMap ? 'sphere-cloud' : 'purple-checks',
+    codeMap ? 'sphere-studio' : 'sphere-genie',
+    latest?.id || 'sphere-study',
+  ]
+  for (const [i, key] of slots.entries()) {
+    const t = index.get(key)
+    if (!t) continue
+    const link = add(desk.id, 'briefing-slot-' + i, t.name, { target: t.id, slot: i }, 'reference')
+    const w = i ? 106 : 370
+    Object.assign(link, { x: i ? 35 : -360, y: i ? -114 + (i - 1) * 163 : 34, w, h: w })
+  }
+  const candidates = nodes.filter(
+    (n) => n.value.role === (codeMap ? 'project' : 'report') && n.value.detail
+  )
+  const ranked = candidates.sort(
+    (a, b) => b.value.links.length - a.value.links.length || a.id.localeCompare(b.id)
+  )
+  const perSection = new Map()
+  for (const record of ranked)
+    if (!perSection.has(record.parent)) perSection.set(record.parent, record)
+  const featured = [...new Set([...perSection.values(), ...ranked])].slice(0, 6)
+  if (featured.length) {
+    const readings = add(
+      'sea',
+      'canvas-readings',
+      codeMap ? 'Module notes' : 'Field notes',
+      { paper: 'paper', layout: 'reading', source: src, date: data.date },
+      'canvas'
+    )
+    readings.h = 900
+    for (const [i, t] of featured.entries()) {
+      const cell = notePlacement(i, t)
+      const row = add(readings.id, 'reading-slot-' + i, t.name, cell.value, 'reference')
+      Object.assign(row, { x: cell.x, y: cell.y, w: cell.w, h: cell.h })
+    }
   }
   if (codeMap) return { rev: 0, nodes }
   for (const sphere of kids.get('sea')) counts(sphere)

@@ -1,8 +1,10 @@
 # Vector whiteboard
 
-[Open the source graph](https://akeyo.io/infinite-canvas/?mind=1) or run `npm run mind` with Node.js 22.13 or later and visit [the local board](http://127.0.0.1:4179). The default graph indexes imports in 23 selected JavaScript modules in this repository. The local server adds a CLI, editable layers, change streams and private source adapters. The public site builds its own module index from a fixed file list and keeps edits in a separate IndexedDB store.
+[Open the source graph](https://akeyo.io/infinite-canvas/?mind=1) or run `npm run mind` with Node.js 22.13 or later and visit [the local board](http://127.0.0.1:4179). The default graph indexes imports in selected JavaScript modules in this repository. The local server adds a CLI, editable layers, change streams and private source adapters. The public site builds its own module index from a fixed file list and keeps edits in a separate IndexedDB store.
 
 ## Travel and edit
+
+Press **C** to [open, compare and connect canvases](CANVASES.md). Use **Updates** for changes observed since opening the page.
 
 - **↗** indicates a linked destination. **↶ Back** shows the number of levels and destination before you retrace a route. Shift-click a returning aperture or use its adjacent arrow to continue nesting. **Mind index → Allow recursive links & leaf shortcuts** restores automatic cycles. Legacy shortcuts remain addressable by saved routes.
 - The narrow lines between regions show links. Dashed lines, contours and the compass provide visual orientation. Inspect a link to verify its meaning. Use [Story](PRESENT.md) to compose a presentation from actual positions.
@@ -35,7 +37,7 @@ Use nine string group names in `names`. Each record in `nodes` has a stable shor
 
 Alternatively, `server/research.py` supports a compatible local Lab adapter, Python 3.10 or newer and a matching verification report. Configure `IC_RESEARCH_ADAPTER` and the independently reviewed `IC_ADAPTER_SHA256` instead of the JSON source. This runs local Python code with your account's privileges. Review that code and its dependencies first. Private adapters and their data are excluded from this repository. The bridge reads a projection of projects, findings, reverse-map history, workflow and verification data. It does not sign into services or query raw conversations.
 
-While there are connected viewers the server checks for changes every 60 seconds. Refresh source data manually from the index or through the CLI. Changed sources trigger a research event. Invalid updates keep the last valid graph. Edits persist in `annotations.sqlite` and are reapplied locally. A missing parent temporarily places its annotation at the root. Only the layer database and its backups preserve the full native editing history. Export local annotations creates a portable branch with source IDs that may still be sensitive.
+While there are connected viewers the server checks for changes every 15 seconds by default. Refresh source data manually from the index or through the CLI. Changed sources trigger a research event. Invalid updates keep the last valid graph. Edits persist in `annotations.sqlite` and are reapplied locally. A missing parent temporarily places its annotation at the root. Only the layer database and its backups preserve the full native editing history. Export local annotations creates a portable branch with source IDs that may still be sensitive.
 
 ## Verification
 

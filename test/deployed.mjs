@@ -41,6 +41,13 @@ try {
   await page.reload()
   await page.waitForSelector('[data-do="source:lane-area0"]', { timeout: 12000 })
   console.log('Offline vector workspace, 3D branch, landing and restore passed')
+  await page.click('[data-board=library]')
+  await page.click('[data-board="open:canvas-readings"]')
+  await page.waitForSelector('[data-do="source:canvas-readings"]')
+  await page.click('[data-board=library]')
+  await page.click('[data-board=compare]')
+  assert.equal(await page.locator('.compareGrid canvas').count(), 2)
+  console.log('Offline reading board and side-by-side previews passed')
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

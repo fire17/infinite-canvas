@@ -1,4 +1,5 @@
 import { portalInfo, routeOf, stepNode, via } from './paths.js'
+import { sheet, marker } from './sheet.js'
 import { isThought } from './neural.js'
 import { convert } from './core.js'
 
@@ -10,7 +11,7 @@ function connections(graph) {
   if (networks.has(graph)) return networks.get(graph)
   const coords = new Map()
   for (const n of graph.nodes.values()) {
-    if (n.value?.role !== 'project') continue
+    if (!n.generated || n.value?.role !== 'project') continue
     let x = 0,
       y = 0
     const path = graph.path(n.id)
@@ -211,7 +212,7 @@ function root(g, c, scale, W, H, nodes, graph) {
       g.lineWidth = 0.85
       g.stroke(p)
     }
-    const regions = nodes.filter((n) => n.value?.role === 'sphere')
+    const regions = nodes.filter((n) => n.generated && n.value?.role === 'sphere')
     for (const [i, n] of regions.entries()) {
       if (!i) continue
       const next = regions[i === regions.length - 1 ? 1 : i + 1]
@@ -475,9 +476,15 @@ function captions(g, items, W, H) {
       )
   }
 }
-export function drawMind(g, graph, view, env, content, drawObject) {
+export function drawMind(g, graph, view, env, content, drawObject, drawArt) {
   const { W, H, scale } = env
   const path = routeOf(graph, view)
+  if (path[1]?.kind === 'canvas' && !path[1].via) path.shift()
+  function ground(n, c) {
+    if (n.kind === 'canvas' || n.value?.frozen) sheet(g, n, c, env, graph)
+    else if (graph.get('sea').theme === 'mind') root(g, c, scale, W, H, content('sea'), graph)
+    else drawArt(g, c)
+  }
   const cams = []
   let start = path.length - 1
   cams[start] = view.camera
@@ -511,7 +518,7 @@ export function drawMind(g, graph, view, env, content, drawObject) {
     }
     cams[i - 1] = convert(c, path[i], false)
   }
-  if (!top) root(g, cams[0], scale, W, H, content('sea'), graph)
+  if (!top) ground(path[0], cams[0])
   else {
     g.fillStyle = '#102127'
     g.fillRect(0, 0, W, H)
@@ -546,10 +553,15 @@ export function drawMind(g, graph, view, env, content, drawObject) {
       }
     }
     tasks.push([path[top], cams[top - 1], top, 0, path.slice(0, top)])
-  } else descend('sea', cams[0], 0, 0, [path[0]])
+  } else descend(path[0].id, cams[0], 0, 0, [path[0]])
   let rendered = 0
   while (tasks.length) {
-    const [raw, parent, i, level, lineage = []] = tasks.pop()
+    const task = tasks.pop()
+    if (!task) {
+      g.restore()
+      continue
+    }
+    const [raw, parent, i, level, lineage = []] = task
     const n = stepNode(graph, raw)
     if (!n) continue
     const c = i >= 0 ? cams[i] : convert(parent, n, true)
@@ -561,7 +573,46 @@ export function drawMind(g, graph, view, env, content, drawObject) {
     if (i < 0 && (w < 0.8 || level > 64 || x + r < 0 || x - r > W || y + r < 0 || y - r > H)) {
       if (isThought(n) || w < 0.8 || level > 64) continue
     }
-    if (isThought(n) && n.value) {
+    const ref = graph.get(n.via || raw.id)
+    const linked = ref?.kind === 'reference'
+    const selected = raw.id === view.selected && !view.focus
+    if (
+      linked &&
+      i < 0 &&
+      lineage.some((a) => a.id === n.id) &&
+      !view.expanding?.has(ref.id) &&
+      (!view.loops || level > 8)
+    ) {
+      g.save()
+      g.translate(x, y)
+      g.scale(s, s)
+      returnMark(g, portalInfo(graph, ref, lineage))
+      g.restore()
+      continue
+    }
+    if (linked || raw.copiedFrom || (selected && n.kind === 'imprint'))
+      marker(
+        g,
+        raw,
+        n,
+        x,
+        y,
+        w,
+        selected,
+        ref?.value?.slot != null || (selected && !raw.copiedFrom && !linked)
+      )
+    if (n.kind === 'reference') continue
+    if (
+      (linked && (n.kind === 'canvas' || n.id === 'sea')) ||
+      (n.kind === 'space' && n.value?.frozen)
+    ) {
+      g.save()
+      g.beginPath()
+      g.rect(x - w / 2, y - (w * 9) / 32, w, (w * 9) / 16)
+      g.clip()
+      tasks.push(null)
+      ground(n, c)
+    } else if (isThought(n) && n.value) {
       if (w < 1.8 && i < 0) continue
       g.save()
       g.translate(x, y)
@@ -577,9 +628,18 @@ export function drawMind(g, graph, view, env, content, drawObject) {
       else region(g, n, content(n.id), w, info)
       g.restore()
       if (folded) continue
-      if (w >= (n.value.role === 'sphere' ? 27 : 54) && w < 255) labels.push({ n, x, y, w, info })
+      if (
+        !(ref?.value?.slot > 0 && w < 158) &&
+        w >= (n.value.role === 'sphere' ? 27 : 54) &&
+        w < 255
+      )
+        labels.push({ n, x, y, w, info })
       rendered++
+    } else if (linked) {
+      const source = graph.get(n.id)
+      drawObject(g, source, convert(c, source, false))
     } else if (parent) drawObject(g, n, parent)
+    if (linked && w < 2 && i < 0) continue
     if ((i >= 0 || w > 16 || !isThought(n)) && graph.byParent.has(n.id))
       descend(n.id, c, i, level + 1, [...lineage, n])
   }
