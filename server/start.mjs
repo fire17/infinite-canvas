@@ -104,6 +104,7 @@ setInterval(() => emit('beat', graph.rev), 15000).unref()
 const types = {
   '.js': 'text/javascript',
   '.html': 'text/html',
+  '.woff2': 'font/woff2',
   '.css': 'text/css',
   '.webp': 'image/webp',
   '.png': 'image/png',

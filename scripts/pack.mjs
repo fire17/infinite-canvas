@@ -4,6 +4,7 @@ import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises'
 const code = await build({
   entryPoints: ['public/studio.js'],
   bundle: true,
+  define: { 'import.meta.url': 'document.baseURI' },
   minify: true,
   write: false,
   format: 'iife',
@@ -15,12 +16,26 @@ for (const f of await readdir('public/art'))
     'data:image/webp;base64,' + (await readFile('public/art/' + f)).toString('base64')
 // Windows runners may check out text files with CRLF. Binary assets stay byte-exact.
 const source = async (name) => (await readFile('public/' + name, 'utf8')).replace(/\r\n?/g, '\n')
+let styles = await source('studio.css')
+for (const face of ['dm-sans', 'fraunces']) {
+  const path = 'fonts/' + face + '.woff2'
+  styles = styles.replace(
+    './' + path,
+    'data:font/woff2;base64,' + (await readFile('public/' + path)).toString('base64')
+  )
+}
+const licenses = (
+  await Promise.all(
+    ['vendor/NOTICES.txt', 'fonts/dm-sans-LICENSE.txt', 'fonts/fraunces-LICENSE.txt'].map(source)
+  )
+)
+  .join('\n')
+  .replaceAll('&', '&amp;')
+  .replaceAll('<', '&lt;')
 const atlas = JSON.stringify(await modules())
 const html = (await source('index.html'))
-  .replace(
-    /<link\b[^>]*>[\s\S]*?<\/head>/,
-    '<style>' + (await source('studio.css')) + '</style></head>'
-  )
+  .replace('</body>', () => '<pre hidden id="third-party-notices">' + licenses + '</pre></body>')
+  .replace(/<link\b[^>]*>[\s\S]*?<\/head>/, '<style>' + styles + '</style></head>')
   .replace(
     './mark.svg',
     'data:image/svg+xml;base64,' + Buffer.from(await source('mark.svg')).toString('base64')

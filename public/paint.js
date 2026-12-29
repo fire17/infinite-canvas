@@ -14,6 +14,7 @@ export const view = {
   preview: null,
   focus: false,
   recording: false,
+  loops: localStorage.getItem('ic-repeat-links') === 'on',
 }
 const cache = new Map(),
   cutouts = new Map()
@@ -65,7 +66,10 @@ export function resize() {
   W = innerWidth
   H = innerHeight
   ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(6500000 / (W * H)))
-  scale = Math.min(W / (H > W * 1.15 ? 840 : 1500), H / 870)
+  scale = Math.min(
+    W / (H > W * 1.15 ? (app.ready && mindGraph(app.graph) ? 1510 : 840) : 1500),
+    H / 870
+  )
   canvas.width = Math.round(W * ratio)
   canvas.height = Math.round(H * ratio)
   invalidate()
@@ -243,7 +247,16 @@ export function drawObject(g, n, c) {
     g.font = '600 ' + (n.size || h * 0.68) + 'px system-ui'
     g.textAlign = 'center'
     g.textBaseline = 'middle'
-    g.fillText(n.value, 0, 0, w)
+    if (n.format === 'topic') {
+      g.font =
+        (n.heading ? '540 ' : '440 ') +
+        (n.size || 42) +
+        'px ' +
+        (n.heading ? 'Fraunces,Georgia,serif' : '"DM Sans",Arial,sans-serif')
+      g.direction = /[\u0590-\u05ff]/.test(n.value) ? 'rtl' : 'ltr'
+      const rows = n.value.split('\n')
+      rows.forEach((row, i) => g.fillText(row, 0, (i - (rows.length - 1) / 2) * n.size * 1.27, w))
+    } else g.fillText(n.value, 0, 0, w)
   } else if (n.kind === 'rect' || n.kind === 'circle') {
     g.beginPath()
     if (n.kind === 'circle') g.ellipse(0, 0, w / 2, h / 2, 0, 0, 7)
@@ -303,10 +316,28 @@ export function drawObject(g, n, c) {
   g.restore()
 }
 const isVisible = (n) => !n.hidden && n.kind !== 'bookmark' && n.kind !== 'property'
-const sortedLayers = new WeakMap()
+const normal = new WeakMap(),
+  expanded = new WeakMap()
+export function showLayer(n) {
+  return view.loops || !n.generated || !n.id.startsWith('context-') || !!view.chain?.includes(n.id)
+}
 export function content(parent) {
   const children = app.graph.children(parent)
-  if (!sortedLayers.has(children)) sortedLayers.set(children, children.filter(isVisible))
+  const sortedLayers = view.loops ? expanded : normal
+  if (!sortedLayers.has(children))
+    sortedLayers.set(
+      children,
+      children.filter(
+        (n) => isVisible(n) && (view.loops || !n.generated || !n.id.startsWith('context-'))
+      )
+    )
+  if (
+    !view.loops &&
+    view.chain?.length &&
+    sortedLayers.get(children).length < children.length &&
+    children.some((n) => n.id.startsWith('context-') && view.chain.includes(n.id))
+  )
+    return children.filter((n) => isVisible(n) && showLayer(n))
   return sortedLayers.get(children)
 }
 export function portal(n) {
@@ -341,11 +372,14 @@ export function paint() {
   if (!app.ready) return
   if (!cutouts.size && !mindGraph(app.graph)) return
   if (!app.graph.get(view.space)) view.space = 'sea'
+  render(ctx)
+  app.overlay?.()
+}
+function render(ctx) {
   if (mindGraph(app.graph)) {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     drawMind(ctx, app.graph, view, size(), content, drawObject)
     live = content(view.space).some((n) => n.value?.simulate || n.kind === 'building')
-    app.overlay?.()
     return
   }
   const path = app.graph.path(view.space)
@@ -407,8 +441,37 @@ export function paint() {
     }
     if (app.graph.byParent.has(n.id)) descend(n.id, cameras.get(n.id) || convert(cam, n, true))
   }
-  app.overlay?.()
 }
 setInterval(() => {
   if (!document.hidden && live) invalidate()
 }, 500)
+
+// Synchronous, isolated paint pass. Reuse vector paths, fonts, clipping,
+// culling and world transforms without moving the user's camera or selection.
+export function frameImage(f, width = 1600) {
+  const dest = document.createElement('canvas')
+  dest.width = width
+  dest.height = Math.round((width * 9) / 16)
+  const saved = { ...view },
+    previous = [W, H, scale, ratio, live]
+  try {
+    W = 1600
+    H = 900
+    scale = H / 870
+    ratio = width / W
+    Object.assign(view, {
+      space: f.space,
+      chain: f.chain,
+      camera: f.camera,
+      preview: null,
+      selected: null,
+      focus: true,
+      expanding: null,
+    })
+    render(dest.getContext('2d', { alpha: false }))
+    return dest
+  } finally {
+    ;[W, H, scale, ratio, live] = previous
+    Object.assign(view, saved)
+  }
+}

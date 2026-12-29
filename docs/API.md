@@ -106,3 +106,16 @@ Start with `npm run mind`. Set `PORT=4179` for the CLI. The studio checks user-s
 A route holds `id` and `chain`. Each chain item is the ID of a placement under the previous destination, starting at the root. The final placement must resolve to the supplied ID. A disconnected route is null. The view includes the placement chain so the client can return through the same gateway.
 
 Source-derived nodes reject edits. Add a new node to the destination's ID to annotate it. Local refresh uses the same edit revision until the next explicit edit. Subscribe to the `research` event for a changed projection, then read the current state again. A `researchError` event signals an automatic refresh failure.
+
+## Stories
+
+Stories use the same atomic operations, history and event stream as other objects. Each is a property under sea with `value.format` equal to `infinite-canvas/story-1`. The fields and bounds live in [story-model.js](../public/story-model.js). A frame has a stable key, a space, a camera, a route chain on research boards and optional presentation metadata. Frame discussions are child properties keyed by frame ID. On edits send the observed version as ifVersion and re-read after a conflict.
+
+```sh
+export PORT=4179
+node ic.mjs story "System tour" sea sphere-mind sphere-study
+node ic.mjs stories
+node ic.mjs frame STORY_ID 2
+```
+
+The frame command sends a verified destination to connected clients through the existing go endpoint. The index starts at one. It leaves the presentation UI under local control.

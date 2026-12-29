@@ -43,6 +43,18 @@ function local(mode, key, value) {
     tx.onabort = () => reject(tx.error)
   })
 }
+async function loadLocalGraph() {
+  const saved = await local('readonly', 'state')
+  if (app.session.research) {
+    const data = buildMind(globalThis.IC_MODULES)
+    const annotations = saved?.nodes.filter((n) => !n.generated) || []
+    const ids = new Set([...data.nodes, ...annotations].map((n) => n.id))
+    for (const n of annotations) if (!ids.has(n.parent)) n.parent = 'sea'
+    data.nodes.push(...annotations)
+    data.rev = saved?.rev || 0
+    app.graph = new Graph(data)
+  } else app.graph = new Graph(saved)
+}
 export async function connect() {
   const embed = globalThis.IC_DATA
   const kernel = embed
@@ -138,16 +150,7 @@ export async function connect() {
       r.onsuccess = () => resolve(r.result)
       r.onerror = () => reject(r.error)
     })
-    const saved = await local('readonly', 'state')
-    if (vector) {
-      const data = buildMind(globalThis.IC_MODULES)
-      const annotations = saved?.nodes.filter((n) => !n.generated) || []
-      const ids = new Set([...data.nodes, ...annotations].map((n) => n.id))
-      for (const n of annotations) if (!ids.has(n.parent)) n.parent = 'sea'
-      data.nodes.push(...annotations)
-      data.rev = saved?.rev || 0
-      app.graph = new Graph(data)
-    } else app.graph = new Graph(saved)
+    await loadLocalGraph()
   }
   app.ready = true
 }
@@ -176,16 +179,7 @@ function edit(ops, note, history, target) {
       try {
         await local('readwrite', 'state', app.graph.snapshot())
       } catch (e) {
-        const saved = await local('readonly', 'state')
-        if (vector) {
-          const data = buildMind(globalThis.IC_MODULES)
-          const annotations = saved?.nodes.filter((n) => !n.generated) || []
-          const ids = new Set([...data.nodes, ...annotations].map((n) => n.id))
-          for (const n of annotations) if (!ids.has(n.parent)) n.parent = 'sea'
-          data.nodes.push(...annotations)
-          data.rev = saved?.rev || 0
-          app.graph = new Graph(data)
-        } else app.graph = new Graph(saved)
+        await loadLocalGraph()
         app.changed()
         throw e
       }

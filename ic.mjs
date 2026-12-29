@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import { readFile, writeFile } from 'node:fs/promises'
 import { metric } from './public/instruments.js'
-import { add, stroke } from './public/core.js'
+import { capture, format, stories, locate, saveStory } from './public/story-model.js'
+import { isThought } from './public/neural.js'
+import { add, stroke, Graph } from './public/core.js'
 import { createInterface } from 'node:readline'
 const [cmd = 'help', ...a] = process.argv.slice(2)
 const url = 'http://127.0.0.1:' + (process.env.PORT || 4178) + '/api/'
@@ -37,6 +39,40 @@ async function commit(ops, note = cmd, base) {
 }
 try {
   switch (cmd) {
+    case 'stories':
+    case 'story':
+    case 'frame': {
+      const graph = new Graph(await get('state'))
+      if (cmd === 'stories') {
+        log(
+          stories(graph).map((n) => ({
+            id: n.id,
+            title: n.name,
+            version: n.version,
+            frames: n.value.frames.length,
+          }))
+        )
+      } else if (cmd === 'story') {
+        const [title, ...places] = a
+        if (!title || !places.length) throw Error('Provide a title and one or more space IDs')
+        const frames = places.map((space) => {
+          const n = graph.get(space)
+          if (!n || n.kind === 'gateway') throw Error('Unknown space or unplaced gateway ' + space)
+          const z = !n.parent ? 1 : isThought(n) ? 0.413 : n.kind === 'space' ? 0.84 : 0.63
+          return capture(
+            graph,
+            { space, camera: { x: 0, y: 0, z } },
+            { notes: n.value?.detail || '' }
+          )
+        })
+        await commit([saveStory({ format, title, frames })], 'Build story')
+      } else {
+        const f = stories(graph).find((n) => n.id === a[0])?.value.frames[Number(a[1]) - 1]
+        if (!locate(graph, f)) throw Error('Missing story, frame or destination')
+        log(await post('go', { id: f.space, camera: f.camera, chain: f.chain }))
+      }
+      break
+    }
     case 'find':
       log(await get('research?q=' + encodeURIComponent(a.join(' '))))
       break
@@ -153,6 +189,8 @@ try {
     }
     default:
       console.log(`Infinite Canvas   ·   ic <command>
+stories | story TITLE ID...    list stories or create a camera path
+frame STORY_ID NUMBER          fly live viewers to a frame (one-based)
 find QUERY | inside [ID]       search or inspect local research
 trace FROM TO | follow FROM TO get a connection or travel along it
 refresh                        reread the local projection

@@ -5,12 +5,12 @@ import { posix } from 'node:path'
 const groups = [
   ['Engine', 'core neural paths'],
   ['Agents', 'agents probe'],
-  ['Navigation', 'navigation atlas tunnel'],
+  ['Navigation', 'navigation atlas tunnel path-editor'],
   ['Sync', 'connection'],
   ['API', 'start providers routes research'],
   ['Instruments', 'instruments lab'],
   ['Interface', 'ui mind-ui icons'],
-  ['Studio', 'studio input'],
+  ['Studio', 'studio input story story-model stage documents'],
   ['Renderer', 'paint synapse cosmos'],
 ]
 export async function modules() {

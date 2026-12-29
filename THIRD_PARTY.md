@@ -69,3 +69,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Atlas and document tools
+
+The Latin variable fonts are distributed under the SIL Open Font License. See [DM Sans](public/fonts/dm-sans-LICENSE.txt) and [Fraunces](public/fonts/fraunces-LICENSE.txt).
+
+The document tools bundle PDF.js, pdf-lib, PptxGenJS, fflate and their browser dependencies. [Redistribution notices](public/vendor/NOTICES.txt) accompany the generated files. Run `npm ci` and `npm run codecs` to rebuild from the locked dependencies.

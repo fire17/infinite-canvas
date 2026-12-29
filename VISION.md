@@ -23,3 +23,9 @@ Keep free drawing, selection, nested user spaces and agent actions available on 
 Use the reference film to study where the next destination sits inside the previous one. In the research workspace, the destination is a related project, finding, verification task or another piece of evidence. Keep the location of that destination stable as it grows. A separate perspective navigator should branch forward and land at the same address on the board.
 
 Connect to dated local projections with provenance, while retaining the open-source ability to attach other data. Personal annotations have independent storage. Users and agents should be able to discover what a relationship means, travel through it, draw and return by the same route. Keep private sources out of public artifacts.
+
+## Atlas and spatial presentations
+
+The map should make genuine depth distinguishable from repeated references. A leaf can simply be a leaf. An outward link should explain where it goes, how far back it leads and how to keep nesting intentionally. Preserve earlier bookmarks and the freedom to take a cyclic route.
+
+A presentation is an ordered set of cameras into the live board. Let a person or agent compose, reorder and present an itinerary without moving its subject. Preserve the hand-drawn board, keyboard navigation, smooth camera travel, comments, presenter privacy and useful offline exports. Treat the public presentation feature comparison in [PRESENT.md](docs/PRESENT.md) as a living backlog. Hosted participation, round-trip editable document layouts and finer animation control remain separate work.

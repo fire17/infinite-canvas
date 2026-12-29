@@ -1,9 +1,9 @@
 import { app, post } from './connection.js'
-import { view, content } from './paint.js'
+import { invalidate, view, content } from './paint.js'
 import { statusInk } from './synapse.js'
 import { isThought } from './neural.js'
 import { fly, enter, back, visualPath, interrupt } from './navigation.js'
-import { stepNode, trace, follow, normalize, searchMind } from './paths.js'
+import { portalInfo, routeLabel, stepNode, trace, follow, normalize, searchMind } from './paths.js'
 import { $, box, btn, esc, icon, toast } from './ui.js'
 import { tunnel } from './tunnel.js'
 const node = (id) => app.graph.get(id)
@@ -12,6 +12,8 @@ const meta = (n) =>
   [n.value?.tag, n.value?.state, n.value?.tier, n.value?.date].filter(Boolean).join(' · ')
 function row(n, caption) {
   const local = n.parent === view.space
+  const info = portalInfo(app.graph, n, visualPath())
+  if (info) caption = routeLabel(info)
   return (
     '<div class="itemLine">' +
     btn(
@@ -27,6 +29,9 @@ function row(n, caption) {
         '</small></div>',
       'result'
     ) +
+    (local && info?.index >= 0 && !view.loops
+      ? btn('repeat:' + n.id, 'arrow-up-right', 'Keep nesting this link')
+      : '') +
     btn('source:' + n.id, 'chevron-right', 'Details · ' + n.name) +
     '</div>'
   )
@@ -52,6 +57,9 @@ export function showResearch(id = null, q = '') {
       'panel',
       'Mind index',
       summary() +
+        '<label class="loop-toggle"><input id="allowLoops" type="checkbox" ' +
+        (view.loops ? 'checked' : '') +
+        '> Allow recursive links &amp; leaf shortcuts</label>' +
         '<input dir="auto" class="field" id="seek" type="search" placeholder="Find a project, insight or connection"><section id="results"></section>' +
         (app.session.research && app.server
           ? '<hr>' +
@@ -83,6 +91,14 @@ export function showResearch(id = null, q = '') {
             )
           )
           .join('')
+    }
+    $('allowLoops').onchange = (e) => {
+      view.loops = e.target.checked
+      localStorage.setItem('ic-repeat-links', view.loops ? 'on' : 'off')
+      last = ''
+      app.changed()
+      invalidate()
+      render()
     }
     $('seek').value = q
     $('seek').oninput = render
@@ -181,8 +197,21 @@ export function initMind() {
 let last = ''
 export function updateMind() {
   const here = node(view.space) || node('sea')
-  const n = visualPath().length - 1
-  const stamp = here.id + '|' + n + '|' + app.graph.rev + '|' + (app.session.refreshed || 0)
+  const path = visualPath(),
+    n = path.length - 1
+  const stamp =
+    here.id +
+    '|' +
+    path
+      .slice(-3)
+      .map((n) => n.via || n.id)
+      .join('/') +
+    '|' +
+    n +
+    '|' +
+    app.graph.rev +
+    '|' +
+    (app.session.refreshed || 0)
   if (stamp === last || !$('lensInfo')) return
   last = stamp
   const v = node('sea').value
@@ -196,6 +225,22 @@ export function updateMind() {
     'Source & paths',
     '<b></b><span>' + esc(text) + '</span>' + icon('chevron-right')
   )
+  const outgoing = content(here.id)
+    .map((n) => [n, portalInfo(app.graph, n, path)])
+    .find(([, i]) => i?.index >= 0)
+  if (outgoing) {
+    const [n, i] = outgoing
+    $('lensInfo').innerHTML +=
+      btn(
+        'into:' + n.id,
+        null,
+        routeLabel(i),
+        esc(view.loops ? '↻  Loop to ' + i.target.name : routeLabel(i)),
+        'returnLink'
+      ) +
+      (!view.loops ? btn('repeat:' + n.id, 'arrow-up-right', 'Continue inside · Shift-click') : '')
+  } else if (path.at(-1).via)
+    $('lensInfo').innerHTML += btn('back', null, 'Back through link', '↗ Linked view')
 }
 export function openRoots() {
   interrupt()
@@ -265,8 +310,12 @@ export function runMind(t) {
     return true
   }
   if (/^(?:forward|deeper|המשך|קדימה)$/i.test(t)) {
-    const next = content(view.space).find(isThought)
+    const path = visualPath()
+    const next = content(view.space).find(
+      (n) => isThought(n) && (view.loops || !(portalInfo(app.graph, n, path)?.index >= 0))
+    )
     if (next) enter(next)
+    else toast('End of this branch · Back to retrace your steps')
     return true
   }
   if (/^(?:back|אחורה)$/i.test(t)) {

@@ -1,4 +1,4 @@
-import { via, stepNode, routeOf } from './paths.js'
+import { portalInfo, via, stepNode, routeOf } from './paths.js'
 import { isThought, mindGraph } from './neural.js'
 import { math, clamp, home, convert } from './core.js'
 import { app } from './connection.js'
@@ -9,6 +9,7 @@ let generation = 0,
   job
 export function interrupt() {
   generation++
+  view.expanding = null
   flying = false
   target = null
   cancelAnimationFrame(job)
@@ -16,7 +17,7 @@ export function interrupt() {
 }
 export function frame(n) {
   if (!n?.parent) return home()
-  if (isThought(n)) return { x: 0, y: 0, z: size().H > size().W * 1.15 ? 0.42 : 0.413 }
+  if (isThought(n)) return { x: 0, y: 0, z: size().H > size().W * 1.15 ? 0.76 : 0.413 }
   const z =
     n.kind === 'space'
       ? 0.84
@@ -74,7 +75,11 @@ export function back() {
   const path = visualPath()
   if (path.length > 1) return fly(path.at(-2).id, null, false, path.slice(1, -1).map(via))
 }
-export function enter(n) {
+export function enter(n, repeat = false) {
+  const path = visualPath(),
+    info = portalInfo(app.graph, n, path)
+  if (info?.index >= 0 && !view.loops && !repeat)
+    return fly(info.target.id, null, false, path.slice(1, info.index + 1).map(via))
   if (!mindGraph(app.graph)) return fly(n.id)
   return fly(stepNode(app.graph, n).id, null, false, [...visualPath().slice(1).map(via), n.id])
 }
@@ -86,6 +91,7 @@ async function travel(id, camera, tour, chain, code) {
   let split = 0
   while (a[split] && b[split] && via(a[split]) === via(b[split])) split++
   if (!split) return
+  view.expanding = new Set([...a, ...b].filter((n) => n.via).map(via))
   const finish = camera || frame(b.at(-1))
   const prefix = (path, i) => path.slice(1, i + 1).map(via)
   const duration = (n) => (tour ? Math.min(4600, 1650 + 650 * n) : Math.min(1650, 485 + 202 * n))
@@ -113,6 +119,7 @@ async function travel(id, camera, tour, chain, code) {
   if (split === a.length && split === b.length) await animate(finish, 390, code)
   if (generation === code) {
     flying = false
+    view.expanding = null
     app.changed()
   }
 }
@@ -169,7 +176,11 @@ function cross(c, dir) {
   }
   if (dir > 1) {
     for (const child of content(view.space).slice().reverse()) {
-      if (!portal(child)) continue
+      if (
+        !portal(child) ||
+        (child.kind === 'gateway' && !view.loops && portalInfo(app.graph, child, path)?.index >= 0)
+      )
+        continue
       const v = convert(c, child, true)
       if (v.z > 0.05) preload(child)
       if (
@@ -198,6 +209,7 @@ export function settlePan() {
     const n = content(path.at(-1).id).find(
       (n) =>
         isThought(n) &&
+        !(n.kind === 'gateway' && !view.loops && portalInfo(app.graph, n, path)?.index >= 0) &&
         Math.hypot(c.x - n.x, c.y - n.y) < n.w * 0.492 &&
         (c.z * n.w) / 1600 >= frame(n).z * 0.9
     )

@@ -24,6 +24,8 @@ jobs:
         run: |
           node test/offline.mjs
           npm run e2e
+          npm run mind:test
+          npm run story:test
       - name: Linux shell
         if: runner.os == 'Linux'
         run: |

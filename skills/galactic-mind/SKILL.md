@@ -14,3 +14,5 @@ Use the owner's running instance and its port. The vector studio defaults to 417
 5. Verify a new revision with `changes REV` and read the affected branch. To refresh a connected source use `node ic.mjs refresh`. A failed refresh leaves the last good snapshot available. Report it as stale. Never bypass a changed adapter fingerprint.
 
 See [vector board details](../../docs/MIND.md) and [agent API](../../docs/API.md).
+
+Treat generated context shortcuts as optional. A relation targeting a visited ancestor is a return. Prefer a direct return to the prior occurrence unless the owner wants another nested visit. The local UI offers Shift-click or an explicit continue button. Use the [presentation skill](../present/SKILL.md) for frame-based tours.

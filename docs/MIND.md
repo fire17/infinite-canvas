@@ -4,6 +4,9 @@
 
 ## Travel and edit
 
+- **↗** indicates a linked destination. **↶ Back** shows the number of levels and destination before you retrace a route. Shift-click a returning aperture or use its adjacent arrow to continue nesting. **Mind index → Allow recursive links & leaf shortcuts** restores automatic cycles. Legacy shortcuts remain addressable by saved routes.
+- The narrow lines between regions show links. Dashed lines, contours and the compass provide visual orientation. Inspect a link to verify its meaning. Use [Story](PRESENT.md) to compose a presentation from actual positions.
+
 - Scroll or pinch toward an object. Pan by dragging. Click a branch to center it. **Esc** retraces the entry path, including repeated visits. **0** refits the current location. **F** hides the controls.
 - **G** searches names, identifiers, descriptions and sources. The chip below the location opens the current source and its child list. A connection shows its recorded direction and explanation. Shortest project paths can traverse links in either direction when the data provides both views. The colored sector bundles show grouping. Read the source panel for evidence.
 - **M** opens Roots 3D. Branches project along positive depth. Drag to look around. Click or scroll to move through a branch. Left and right select, up enters, down returns. Choose **Open on canvas** to land at the same location. This is a perspective tree over the graph.

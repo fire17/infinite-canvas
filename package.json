@@ -23,12 +23,20 @@
     "android": "bash native/android/build.sh",
     "load": "node test/load.mjs",
     "offline": "node test/offline.mjs",
-    "tour": "node test/tour.mjs"
+    "tour": "node test/tour.mjs",
+    "story:test": "node test/story-browser.mjs",
+    "codecs": "node scripts/office.mjs"
   },
   "devDependencies": {
+    "@fontsource-variable/dm-sans": "^6.0.1",
+    "@fontsource-variable/fraunces": "^6.0.2",
     "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
     "lucide-static": "1.96.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^5.4.624",
     "playwright-core": "1.66.1",
+    "pptxgenjs": "^4.0.1",
     "prettier": "3.7.4"
   }
 }

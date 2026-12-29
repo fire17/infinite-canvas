@@ -6,6 +6,12 @@
 
 [Explore the source graph](https://akeyo.io/infinite-canvas/?mind=1) or run `npm run mind` for the local studio on port 4179. Follow an import into another module, draw on the destination and return along the same path. Press **G** for the index, **M** to navigate forward in 3D and **K** to bookmark a view. [Connect local data](docs/MIND.md) or [operate the board from an agent](skills/galactic-mind/SKILL.md).
 
+## Spatial presentations
+
+Choose **Story** on either board. Capture a region, reorder camera stops, move the numbered frames directly on the map or build a path from existing branches. **Present** opens a sample without saving any changes. [Learn the controls, document formats and limitations](docs/PRESENT.md).
+
+A gold return sign on the vector map points to a destination already on the current route. Click to return or Shift-click to keep nesting. Enable recursive links and automatic shortcuts in **Mind index**.
+
 ## Illustrated workspace
 
 Zoom into the brass telescope at the center of the Astral Cooperative. A whale carries a village inside its lens. On an open book sits a tiny cup containing an island, an illustrator and a working laptop. The artwork stays in place throughout the trip.

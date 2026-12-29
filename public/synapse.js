@@ -1,9 +1,10 @@
-import { routeOf, stepNode, via } from './paths.js'
+import { portalInfo, routeOf, stepNode, via } from './paths.js'
 import { isThought } from './neural.js'
 import { convert } from './core.js'
 
 const tau = 2 * Math.PI
-const font = '-apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif'
+const font = '"DM Sans", Arial, sans-serif'
+const display = 'Fraunces, Georgia, serif'
 const networks = new WeakMap()
 function connections(graph) {
   if (networks.has(graph)) return networks.get(graph)
@@ -48,22 +49,6 @@ export const statusInk = (k) =>
     ננטש: '#eb8eaa',
     הוחלף: '#e1c589',
   })[k] || '#838ca7'
-function meter(g, counts) {
-  const sum = Object.values(counts).reduce((a, b) => a + b, 0)
-  let a = 1.98
-  for (const [state, num] of Object.entries(counts)) {
-    const arc = (0.82 * num) / sum
-    if (arc > 0.002) {
-      g.beginPath()
-      g.arc(0, 0, 690, a - arc + 0.001, a - 0.001)
-      g.strokeStyle = statusInk(state)
-      g.lineWidth = 24
-      g.stroke()
-    }
-    a -= arc
-  }
-}
-const bundles = new Map()
 function dot(g, x, y, r, fill, stroke, width) {
   g.beginPath()
   g.arc(x, y, r, 0, tau)
@@ -77,25 +62,19 @@ function dot(g, x, y, r, fill, stroke, width) {
     g.stroke()
   }
 }
-function ring(g, r, stroke, width, dash = []) {
-  g.setLineDash(dash)
-  dot(g, 0, 0, r, null, stroke, width)
-  g.setLineDash([])
-}
-function halo(g, x, y, r, color) {
-  const a = g.createRadialGradient(x, y, 0, x, y, r)
-  a.addColorStop(0, color)
-  a.addColorStop(1, color.slice(0, 7) + '00')
-  g.fillStyle = a
-  g.fillRect(x - r, y - r, r * 2, r * 2)
-}
-function label(g, t, x, y, size, color, weight = 530, max = 1100) {
+function label(g, t, x, y, size, color, weight = 530, max = 1100, face = font, outline = 0) {
   if (!t) return
   g.fillStyle = color
-  g.font = weight + ' ' + size + 'px ' + font
+  g.font = weight + ' ' + size + 'px ' + face
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   g.direction = /[\u0590-\u05ff]/.test(t) ? 'rtl' : 'ltr'
+  if (outline) {
+    g.lineWidth = outline
+    g.lineJoin = 'round'
+    g.strokeStyle = '#102329'
+    g.strokeText(t, x, y, max)
+  }
   g.fillText(t, x, y, max)
 }
 function lines(g, str, width, size, limit) {
@@ -116,247 +95,384 @@ function random(seed) {
   let x = seed + 907
   return () => ((x = Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296
 }
-// Fibers are parametric paths, never flattened into an image at a fixed scale.
-function bundle(key, x, y, X, Y, span, count, curve) {
-  if (bundles.has(key)) return bundles.get(key)
-  const rand = random(key.length * 13 + Math.floor(27 * span))
-  const d = Math.hypot(X - x, Y - y) || 1,
-    u = (y - Y) / d,
-    v = (X - x) / d
-  const p = new Path2D(),
-    dots = new Path2D(),
-    spine = new Path2D()
-  for (let i = 0; i < count; i++) {
-    const bend = (rand() - 0.5) * span
-    const a = curve + bend * 0.8,
-      b = curve * 0.45 - bend * 0.95
-    const ax = x + (X - x) * 0.34 + u * a,
-      ay = y + (Y - y) * 0.34 + v * a
-    const bx = x + (X - x) * 0.63 + u * b,
-      by = y + (Y - y) * 0.63 + v * b
-    p.moveTo(x, y)
-    p.bezierCurveTo(ax, ay, bx, by, X, Y)
-    if (i % 12 === 0) {
-      spine.moveTo(x, y)
-      spine.bezierCurveTo(ax, ay, bx, by, X, Y)
-    }
-    for (let k = 0; k < 4; k++) {
-      const t = rand(),
-        z = 1 - t,
-        r = (0.003 + rand() ** 3 * 0.009) * span
-      const px = z ** 3 * x + 3 * z * z * t * ax + 3 * z * t * t * bx + t ** 3 * X,
-        py = z ** 3 * y + 3 * z * z * t * ay + 3 * z * t * t * by + t ** 3 * Y
-      dots.moveTo(px + r, py)
-      dots.arc(px, py, r, 0, tau)
-    }
+// Contours share the same relief field. Generate in local coordinates once,
+// so that a coastline retains its precise shape during every change of scale.
+const charts = new WeakMap()
+function survey(n) {
+  const seed = Array.from(n.id).reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619), 29)
+  const rand = random(seed),
+    coast = n.value.role === 'sphere'
+  const field = Array.from({ length: 18 }, (_, i) => [
+    rand() * tau,
+    (0.75 + rand() * 0.5) * Math.pow(i + 2, -1.04),
+  ])
+  const angle = rand() * tau,
+    steps = coast ? 204 : 64,
+    relief = []
+  for (let i = 0; i < steps; i++) {
+    const a = (tau * i) / steps
+    const k = field.reduce((total, [p, b], j) => total + Math.cos(a * (j + 2) + p) * b, 0)
+    relief.push([
+      Math.cos(a),
+      Math.sin(a),
+      Math.max(-1.3, Math.min(1.5, k)),
+      Math.sin(a * 4 + angle),
+      Math.sin(a * 13 - angle),
+    ])
   }
-  const result = { p, dots, spine }
-  if (bundles.size > 230) bundles.clear()
-  bundles.set(key, result)
-  return result
+  const bands = []
+  for (let j = 0; j < (coast ? 22 : 7); j++) {
+    const h = coast ? j - 6 : j - 1
+    const pts = relief.map(([x, y, k, b, d]) => {
+      const edge = coast ? 867 + 150 * k + 31 * b + 18 * d : 738 + 61 * k + 11 * b
+      const radius = Math.max(
+        h <= 0 ? 645 : 50,
+        edge - h * (coast ? 42 : 97) - h * b * 9 + h * d * 4
+      )
+      return [x * radius * (coast ? 1.12 : 1) + h * 6, y * radius]
+    })
+    const band = new Path2D()
+    for (let i = 0; i <= steps; i++) {
+      const [x, y] = pts[i % steps],
+        [X, Y] = pts[(i + 1) % steps]
+      if (!i) band.moveTo((x + X) / 2, (y + Y) / 2)
+      else band.quadraticCurveTo(x, y, (x + X) / 2, (y + Y) / 2)
+    }
+    band.closePath()
+    bands.push(band)
+  }
+  const marks = new Path2D()
+  if (coast)
+    for (let i = 0; i < 155; i++) {
+      const a = rand() * tau,
+        r = 655 + rand() * 265,
+        x = Math.cos(a) * r * 1.12,
+        y = Math.sin(a) * r
+      marks.moveTo(x, y)
+      marks.lineTo(x + rand() * 12 + 4, y - 10)
+    }
+  return { bands, marks }
 }
-function strands(g, b, color, scale = 1) {
-  g.strokeStyle = color + '29'
-  g.lineWidth = 0.58 * scale
-  g.stroke(b.p)
-  g.strokeStyle = color + '99'
-  g.lineWidth = 0.95 * scale
-  g.stroke(b.spine)
-  g.fillStyle = color + 'c2'
-  g.fill(b.dots)
+const waters = new Path2D()
+for (let i = 0; i < 19; i++) {
+  const v = i * 4
+  waters.moveTo(-910, 126 + v)
+  waters.bezierCurveTo(-679, 88 + v, -518, 390 - v, -291, 370 + v)
+  waters.bezierCurveTo(52, 330 + v, 243, 523 - v, 414, 313 + v)
+  waters.bezierCurveTo(546, 160 + v, 763, 315 - v, 899, 20 + v)
 }
 function root(g, c, scale, W, H, nodes, graph) {
   const s = scale * c.z,
     x = W / 2 - c.x * s,
     y = H / 2 - c.y * s
-  g.fillStyle = '#080b16'
+  g.fillStyle = '#0e2026'
   g.fillRect(0, 0, W, H)
-
   g.save()
   g.translate(x, y)
   g.scale(s, s)
-  halo(g, 5, 4, 660, '#45258a36')
-  const grid = 23
-  g.fillStyle = '#c2cfff25'
-  if (s > 0.34) {
-    g.beginPath()
-    for (let X = Math.floor(-x / s / grid) * grid; X < (W - x) / s; X += grid)
-      for (let Y = Math.floor(-y / s / grid) * grid; Y < (H - y) / s; Y += grid) {
-        g.moveTo(X + 0.78, Y)
-        g.arc(X, Y, 0.78, 0, tau)
-      }
-    g.fill()
+  const grid = 100 * Math.pow(4, Math.ceil(Math.log(0.56 / s) / Math.log(4)))
+  const left = -x / s,
+    top = -y / s,
+    right = (W - x) / s,
+    bottom = (H - y) / s
+  g.lineWidth = 0.72 / s
+  g.beginPath()
+  for (let X = Math.ceil(left / grid) * grid; X < right; X += grid) {
+    g.moveTo(X, top)
+    g.lineTo(X, bottom)
   }
-  for (const [t, p] of connections(graph)) {
-    g.strokeStyle = t + '25'
-    g.lineWidth = 0.78
-    g.stroke(p)
+  for (let Y = Math.ceil(top / grid) * grid; Y < bottom; Y += grid) {
+    g.moveTo(left, Y)
+    g.lineTo(right, Y)
   }
-  const group = nodes.filter((n) => n.value?.role === 'sphere')
-  for (const [i, n] of group.entries()) {
-    const tone = n.value.tone
-    halo(g, n.x, n.y, n.w * 0.95, tone + '29')
-    if (i === 0) continue
-    const next = group[i === group.length - 1 ? 1 : i + 1]
-    strands(g, bundle('root' + i, 0, 0, n.x, n.y, 169, 44, i % 2 ? -85 : 88), tone)
-    strands(g, bundle('side' + i, n.x, n.y, next.x, next.y, 109, 13, -82), tone, 0.78)
+  g.strokeStyle = '#92c2be18'
+  g.stroke()
+  g.beginPath()
+  for (let X = Math.ceil(left / grid) * grid; X < right; X += grid)
+    for (let Y = Math.ceil(top / grid) * grid; Y < bottom; Y += grid) {
+      g.moveTo(X - 3 / s, Y)
+      g.lineTo(X + 3 / s, Y)
+      g.moveTo(X, Y - 3 / s)
+      g.lineTo(X, Y + 3 / s)
+    }
+  g.strokeStyle = '#a7cdc550'
+  g.stroke()
+  if (s < 70) {
+    g.save()
+    g.strokeStyle = '#75a9aa23'
+    g.lineWidth = 0.65
+    g.stroke(waters)
+    g.rotate(Math.PI)
+    g.stroke(waters)
+    g.restore()
+    // The fine threads are measured edges. The dashed lines index regions.
+    for (const [tone, p] of connections(graph)) {
+      g.strokeStyle = tone + '35'
+      g.lineWidth = 0.85
+      g.stroke(p)
+    }
+    const regions = nodes.filter((n) => n.value?.role === 'sphere')
+    for (const [i, n] of regions.entries()) {
+      if (!i) continue
+      const next = regions[i === regions.length - 1 ? 1 : i + 1]
+      const x = (n.x + next.x) * 0.6,
+        y = (n.y + next.y) * 0.59
+      g.beginPath()
+      g.moveTo(n.x, n.y)
+      g.quadraticCurveTo(x, y, next.x, next.y)
+      g.moveTo(n.x, n.y)
+      g.quadraticCurveTo(n.x * 0.63 - n.y * 0.13, n.y * 0.48 + n.x * 0.14, 0, 0)
+      g.lineWidth = 1.15
+      g.strokeStyle = '#dcc697a8'
+      g.setLineDash([4, 5])
+      g.stroke()
+      g.setLineDash([])
+      const X = (n.x + next.x + 2 * x) / 4,
+        Y = (n.y + next.y + 2 * y) / 4
+      dot(g, X, Y, 4, '#12292f', '#dfbd82', 1)
+      dot(g, X, Y, 1.4, '#e4c087')
+    }
+    // Compass rose.
+    g.save()
+    g.translate(577, -278)
+    const ink = '#d9c8a4'
+    for (const r of [25, 32]) dot(g, 0, 0, r, null, ink + '88', 0.8)
+    for (let i = 0; i < 16; i++) {
+      g.rotate(tau / 16)
+      const r = i % 2 ? 16 : i % 4 ? 24 : 43
+      g.beginPath()
+      g.moveTo(-3, 0)
+      g.lineTo(0, -r)
+      g.lineTo(3, 0)
+      g.fillStyle = i % 4 ? ink + '85' : ink
+      g.fill()
+    }
+    dot(g, 0, 0, 5, '#0e2026', ink, 1.5)
+    label(g, 'N', 0, -53, 13, ink, 540, 24, display)
+    g.restore()
   }
   g.restore()
 }
-function orb(g, n, nodes, w) {
+const metric = (n) => {
+  const v = n.value
+  return v.metric == null
+    ? ''
+    : [
+        v.metric,
+        v.unit ||
+          (n.id === 'sphere-study'
+            ? 'findings'
+            : n.id === 'sphere-cloud' || n.id === 'purple-checks'
+              ? 'checks'
+              : v.tag || 'projects'),
+      ].join(' ')
+}
+function returnMark(g, info) {
+  g.fillStyle = '#2c2d24'
+  g.beginPath()
+  g.roundRect(-716, -292, 1432, 584, 98)
+  g.fill()
+  g.strokeStyle = '#eac27e'
+  g.lineWidth = 12
+  g.stroke()
+  label(
+    g,
+    '↶  BACK ' + info.levels + ' LEVEL' + (info.levels === 1 ? '' : 'S'),
+    0,
+    -135,
+    87,
+    '#eac27e',
+    620
+  )
+  label(g, info.target.name, 0, 65, 158, '#fff1cc', 560, 1210, display)
+}
+function region(g, n, nodes, w, info) {
   const v = n.value,
-    t = v.tone
-  if (w < 24) {
-    dot(g, 0, 0, 773, '#11162b', t + 'd0', Math.min(322, 1590 / w))
-    if (v.state) dot(g, 0, 0, 198, statusInk(v.state))
+    t = v.tone,
+    coast = v.role === 'sphere',
+    collection = coast || v.role === 'lane'
+  if (w < 21) {
+    dot(g, 0, 0, 638, '#152b30', info?.index >= 0 ? '#ebbf73' : t, Math.min(354, 1530 / w))
+    if (w > 4) dot(g, 0, 0, 213, v.state ? statusInk(v.state) : t)
     return
   }
-  const grad = g.createRadialGradient(-70, -62, 50, 0, 0, 801)
-  grad.addColorStop(0, '#11172b')
-  grad.addColorStop(0.78, '#0b1020')
-  grad.addColorStop(1, '#161831')
-  dot(g, 0, 0, 793, grad, t, Math.max(4, 1060 / w))
-  ring(g, 773, t + '66', 5)
-  if (w < 36) return
-  ring(g, 741, t + '5a', 5, [2, 21])
-  if (w > 84) {
-    ring(g, 759, t + '45', 2)
-    for (let i = 0; i < 48; i++) {
-      const a = (tau * i) / 48
-      const r = i % 6 ? 6 : 13
-      dot(g, Math.cos(a) * 784, Math.sin(a) * 784, r, i % 6 ? t + '88' : t)
+  const original = n.via ? n.value : n
+  if (!charts.has(original)) charts.set(original, survey(n))
+  const { bands, marks } = charts.get(original)
+  const edge = coast ? 6 : 1
+  for (let i = 0; i < bands.length; i++) {
+    if (w < 80 && i !== edge && i !== edge + 2) continue
+    const path = bands[i]
+    if (i === edge) {
+      g.fillStyle = coast ? '#182e32' : '#102329'
+      g.fill(path)
+      g.fillStyle = t + (coast ? '3b' : collection ? '29' : '16')
+      g.fill(path)
+    } else if (i > edge && i % 3 === 0) {
+      g.fillStyle = '#091c2323'
+      g.fill(path)
     }
-    for (let j = 0; j < 4; j++) {
-      g.beginPath()
-      const a = (j * tau) / 4 + 0.14
-      g.arc(0, 0, 799, a, a + 0.67)
-      g.lineWidth = 7
-      g.strokeStyle = t
-      g.stroke()
-    }
+    g.strokeStyle =
+      i === edge
+        ? info?.index >= 0
+          ? '#ffcf83'
+          : t
+        : t + (i < edge ? '45' : i === edge + 1 ? '8b' : '36')
+    g.lineWidth = i === edge ? Math.max(3.5, 1800 / w) : coast ? 3.9 : Math.max(2, 980 / w)
+    g.stroke(path)
   }
+  if (coast) {
+    g.strokeStyle = t + '85'
+    g.lineWidth = 4
+    g.stroke(marks)
+  }
+  if (w < 70) return
   const links = nodes.filter(isThought)
-  if (links.length && w > 75) {
-    for (let j = 0; j < links.length; j++) {
-      const next = links[j],
-        second = links[(j + 1) % links.length]
-      if (links.length > 1) {
-        if (w > 165 && links.length < 10)
-          strands(
-            g,
-            bundle(
-              n.id + '-' + j + '-' + links.length,
-              next.x,
-              next.y,
-              second.x,
-              second.y,
-              145,
-              16,
-              62
-            ),
-            t,
-            1.7
-          )
-        g.beginPath()
-        g.moveTo(next.x, next.y)
-        g.quadraticCurveTo(0, 55, second.x, second.y)
-        g.lineWidth = 3
-        g.strokeStyle = t + '71'
-        g.stroke()
-      }
+  if (collection && links.length > 1) {
+    g.strokeStyle = t + '67'
+    g.lineWidth = 3.3
+    g.beginPath()
+    for (let j = 1; j < links.length; j++) {
+      const a = links[j],
+        b = links[j - 1]
+      g.moveTo(a.x, a.y)
+      g.quadraticCurveTo((a.x + b.x) / 2 + 30, (a.y + b.y) / 2 - 29, b.x, b.y)
     }
+    g.stroke()
   }
-  const sphere = v.role === 'sphere',
-    collection = v.role === 'lane' || sphere
-  const top = collection ? -560 : -508
-  if (w >= (sphere ? 177 : 204)) {
-    if (!collection && n.name.length > 27) {
-      const title = lines(g, n.name, 1030, 49, 3)
-      title.forEach((line, i) =>
-        label(g, line, 0, top + (i - (title.length - 1) / 2) * 54, 49, '#f6f4ff', 650, 1030)
+  if (w >= 255) {
+    if (collection) {
+      label(
+        g,
+        n.name,
+        0,
+        coast ? -601 : -565,
+        coast ? 133 : 92,
+        '#fff5de',
+        540,
+        coast ? 1360 : 972,
+        display,
+        14
       )
-    } else label(g, n.name, 0, top, sphere ? 100 : 82, '#f6f4ff', 670, collection ? 934 : 1070)
-    const line = collection
-      ? [
-          v.metric,
-          v.unit ||
-            v.tag ||
-            (n.id === 'sphere-cloud' || n.id === 'purple-checks' || n.id.startsWith('check-')
-              ? 'checks'
-              : n.id === 'sphere-study'
-                ? 'findings'
-                : n.id.startsWith('purple-')
-                  ? 'items'
-                  : 'projects'),
-        ]
-      : [v.direction, v.tag, v.tier || v.state, v.date]
-    label(
-      g,
-      line.filter(Boolean).join('  ·  '),
-      0,
-      top + (sphere ? 90 : n.name.length > 27 ? 117 : 82),
-      43,
-      t,
-      620,
-      1024
-    )
-    if (n.id === 'purple-checks') {
-      const done = v.counts.arrived,
-        all = done + v.counts.waiting
-      if (all) {
-        const frac = done / all
-        label(g, (100 * frac).toFixed(1) + '% reached', 0, -329, 65, '#dfedff', 640, 860)
-        g.fillStyle = '#ffae6f'
-        g.fillRect(-405, -252, 810, 14)
-        g.fillStyle = '#52dfce'
-        g.fillRect(-405, -252, 810 * frac, 14)
-        label(g, done + ' reached', -270, 417, 50, '#52dfce', 620, 426)
-        label(g, v.counts.waiting + ' waiting', 270, 417, 50, '#ffae6f', 620, 426)
+      label(g, metric(n), 0, coast ? -480 : -482, coast ? 59 : 46, '#f7ebd5', 570, 965, font, 10)
+      if (n.id === 'purple-checks' && v.counts) {
+        const { arrived, waiting } = v.counts,
+          frac = arrived / Math.max(1, arrived + waiting)
+        label(g, (frac * 100).toFixed(1) + '% reached', 0, -336, 65, '#f0ede2', 600)
+        g.fillStyle = '#e29e6a'
+        g.fillRect(-405, -261, 810, 19)
+        g.fillStyle = '#7ec4ac'
+        g.fillRect(-405, -261, 810 * frac, 19)
+        label(g, arrived + ' reached', -270, 417, 50, '#9fd6bf', 620, 425)
+        label(g, waiting + ' waiting', 270, 417, 50, '#ffb883', 620, 425)
+      } else if (links.length < 3 && v.detail) label(g, v.detail, 0, -354, 48, '#f7e6ce', 540, 844)
+    } else {
+      const heading = lines(g, n.name, 1000, 64, 3)
+      heading.forEach((title, i) =>
+        label(
+          g,
+          title,
+          0,
+          -501 + (i - (heading.length - 1) / 2) * 66,
+          64,
+          '#fff3dc',
+          580,
+          1040,
+          display,
+          8
+        )
+      )
+      const detail =
+        info?.index >= 0
+          ? '↶  BACK ' + info.levels + ' LEVELS'
+          : [v.direction, v.tag, v.tier || v.state, v.date].filter(Boolean).join('   ·   ')
+      label(g, detail, 0, -365, 43, info?.index >= 0 ? '#ffd18a' : t, 650, 1040, font, 7)
+      const rows = lines(g, v.detail || '', 1080, 48, links.length > 1 ? 2 : links.length ? 4 : 12)
+      rows.forEach((row, i) => label(g, row, 0, -270 + i * 54, 48, '#f3eee0', 470, 1080, font, 6))
+      if (!links.length) label(g, v.source, 0, 458, 38, t, 530, 940)
+      else if (links.length === 1)
+        label(
+          g,
+          info?.index >= 0
+            ? '↶  Return to ' + info.target.name
+            : (v.role === 'relation' ? '↗  Linked · ' : 'Inside · ') + links[0].name,
+          0,
+          538,
+          49,
+          info?.index >= 0 ? '#ffd18a' : t,
+          620,
+          880,
+          font,
+          10
+        )
+    }
+    if (v.counts) {
+      const total = Object.values(v.counts).reduce((a, b) => a + b, 0)
+      let x = -243
+      for (const [state, num] of Object.entries(v.counts)) {
+        const span = (486 * num) / total
+        g.fillStyle = statusInk(state)
+        g.fillRect(x, coast ? 702 : 635, span, 11)
+        x += span
       }
-    } else if (collection && links.length < 3 && v.detail)
-      label(g, v.detail, 0, -363, 44, '#c9d8f2', 530, 845)
-    if (!collection && v.links?.length > 1 && links.length > 1) {
-      label(g, links.length + ' connections', 0, 665, 37, t, 600, 560)
     }
   }
-  if (!collection && w > 123 && v.detail) {
-    const limit = links.length > 1 ? 1 : links[0]?.w > 400 ? 5 : 8
-    const rows = lines(g, v.detail, 1110, 42, limit)
-    rows.forEach((s, i) => label(g, s, 0, -323 + i * 49, 42, '#e0e6ff', 480, 1110))
-  }
-  if (!collection && links.length === 1 && w > 102) {
-    label(g, links[0].name, 0, 532, 46, t, 620, 878)
-    label(
-      g,
-      '↳  ' + (v.role === 'relation' ? 'FOLLOW CONNECTION' : 'OPEN CONTEXT'),
-      0,
-      610,
-      27,
-      '#b8c3db',
-      650,
-      700
-    )
-  }
-  if (v.counts) meter(g, v.counts)
 }
 function captions(g, items, W, H) {
   const used = []
-  for (const { n, x, y, w } of items.sort((a, b) => b.w - a.w)) {
-    const limit = w < 65 ? 11 : 17
-    const title = n.name.length > limit ? n.name.slice(0, limit - 1) + '…' : n.name
-    const size = w < 65 ? 10.5 : 12.5
-    g.font = '570 ' + size + 'px ' + font
-    const width = Math.min(Math.max(50, w * 1.36), g.measureText(title).width + 11)
-    const Y = y - w * (n.value.role === 'sphere' || n.value.role === 'lane' ? 0.35 : 0.318)
-    if (used.some(([a, b, r]) => Math.abs(x - a) < (width + r) / 2 + 3 && Math.abs(Y - b) < 19))
+  for (const { n, x, y, w, info } of items.sort((a, b) => b.w - a.w)) {
+    const coast = n.value.role === 'sphere',
+      returning = info?.index >= 0
+    const cap = coast ? 25 : w < 100 ? 12 : 19
+    const title =
+      (returning ? '↶ ' : info ? '↗ ' : '') +
+      (n.name.length > cap ? n.name.slice(0, cap - 1) + '…' : n.name)
+    const size = coast
+      ? Math.min(23, Math.max(W < 520 ? 11.75 : 13, w * 0.113))
+      : Math.min(18, Math.max(11, w * 0.108))
+    const face = coast ? display : font
+    g.font = '570 ' + size + 'px ' + face
+    const width = Math.min(
+      Math.max(coast ? Math.min(W * 0.192, 92) : 51, w * (coast ? 1.36 : 1.05)),
+      g.measureText(title).width + 4
+    )
+    const Y = y - w * (coast ? 0.373 : 0.32)
+    const sub = coast && w > 93 ? metric(n) : ''
+    const height = size + (sub ? 19 : 4)
+    if (x + width / 2 < 0 || x - width / 2 > W || Y < 0 || Y > H) continue
+    if (
+      used.some(
+        ([a, b, r, h]) =>
+          Math.abs(x - a) < (width + r) / 2 + 5 && Math.abs(Y - b) < (height + h) / 2 + 2
+      )
+    )
       continue
-    if (x < 0 || x > W || Y < 0 || Y > H) continue
-    used.push([x, Y, width])
-    g.beginPath()
-    g.roundRect(x - width / 2, Y - 9, width, 18, 6)
-    g.fillStyle = '#10152cf7'
-    g.fill()
-    label(g, title, x, Y + 0.4, size, '#f1efff', 570, width - 7)
+    used.push([x, Y, width, height])
+    label(
+      g,
+      title,
+      x,
+      Y,
+      size,
+      returning ? '#ffce86' : '#fff6de',
+      570,
+      width,
+      face,
+      coast ? 4.7 : 3.7
+    )
+    if (sub)
+      label(
+        g,
+        sub,
+        x,
+        Y + size * 0.5 + 9,
+        Math.max(11, size * 0.61),
+        '#e5e7d5',
+        560,
+        width + 20,
+        font,
+        3
+      )
   }
 }
 export function drawMind(g, graph, view, env, content, drawObject) {
@@ -371,20 +487,23 @@ export function drawMind(g, graph, view, env, content, drawObject) {
     const c = cams[start]
     const r = Math.hypot(W, H) / (2 * scale * c.z)
     const inside = content(path[start].id).find(
-      (n) => isThought(n) && Math.hypot(c.x - n.x, c.y - n.y) + r < n.w * 0.45
+      (n) =>
+        isThought(n) &&
+        !(n.kind === 'gateway' && !view.loops && portalInfo(graph, n, path)?.index >= 0) &&
+        Math.hypot(c.x - n.x, c.y - n.y) + r < n.w * 0.38
     )
     if (!inside) break
     const gate = stepNode(graph, inside)
     path.push(gate)
     cams[++start] = convert(c, gate, true)
   }
-  // Rebase at the innermost opaque disc covering the viewport. Ancestors
+  // Rebase at the innermost opaque region covering the viewport. Ancestors
   // contribute no pixels there. Keep overlays in normal painter's order.
   let top = 0
   for (let i = start; i > 0; i--) {
     const c = cams[i]
     if (
-      (Math.hypot(c.x, c.y) + Math.hypot(W, H) / 2 / c.z / scale < 723 && isThought(path[i])) ||
+      (Math.hypot(c.x, c.y) + Math.hypot(W, H) / 2 / c.z / scale < 610 && isThought(path[i])) ||
       c.z > 1e11
     ) {
       top = i
@@ -394,19 +513,19 @@ export function drawMind(g, graph, view, env, content, drawObject) {
   }
   if (!top) root(g, cams[0], scale, W, H, content('sea'), graph)
   else {
-    g.fillStyle = '#0b1020'
+    g.fillStyle = '#102127'
     g.fillRect(0, 0, W, H)
   }
   const tasks = [],
     labels = []
-  const descend = (parent, c, i, level) => {
+  const descend = (parent, c, i, level, lineage) => {
     const list = content(parent)
     if (view.preview?.parent === parent) tasks.push([view.preview, c, -1, level])
     for (let k = list.length - 1; k >= 0; k--) {
       const n = list[k]
       if (view.preview?.id === n.id) continue
       const a = i >= 0 && i < start && via(path[i + 1]) === n.id ? i + 1 : -1
-      tasks.push([n, c, a, level])
+      tasks.push([n, c, a, level, lineage])
     }
   }
   if (top) {
@@ -426,11 +545,11 @@ export function drawMind(g, graph, view, env, content, drawObject) {
         if (!n.generated && view.preview?.id !== n.id) tasks.push([n, cams[j], -1, 0])
       }
     }
-    tasks.push([path[top], cams[top - 1], top, 0])
-  } else descend('sea', cams[0], 0, 0)
+    tasks.push([path[top], cams[top - 1], top, 0, path.slice(0, top)])
+  } else descend('sea', cams[0], 0, 0, [path[0]])
   let rendered = 0
   while (tasks.length) {
-    const [raw, parent, i, level] = tasks.pop()
+    const [raw, parent, i, level, lineage = []] = tasks.pop()
     const n = stepNode(graph, raw)
     if (!n) continue
     const c = i >= 0 ? cams[i] : convert(parent, n, true)
@@ -438,7 +557,7 @@ export function drawMind(g, graph, view, env, content, drawObject) {
       w = 1600 * s,
       x = W / 2 - c.x * s,
       y = H / 2 - c.y * s
-    const r = w * 0.516
+    const r = w * (n.value?.role === 'sphere' ? 0.89 : 0.62)
     if (i < 0 && (w < 0.8 || level > 64 || x + r < 0 || x - r > W || y + r < 0 || y - r > H)) {
       if (isThought(n) || w < 0.8 || level > 64) continue
     }
@@ -447,13 +566,22 @@ export function drawMind(g, graph, view, env, content, drawObject) {
       g.save()
       g.translate(x, y)
       g.scale(s, s)
-      orb(g, n, content(n.id), w)
+      const info = portalInfo(graph, raw, lineage)
+      const folded =
+        raw.kind === 'gateway' &&
+        info?.index >= 0 &&
+        i < 0 &&
+        !view.loops &&
+        !view.expanding?.has(raw.id)
+      if (folded) returnMark(g, info)
+      else region(g, n, content(n.id), w, info)
       g.restore()
-      if (w >= 37 && w < (n.value.role === 'sphere' ? 177 : 204)) labels.push({ n, x, y, w })
+      if (folded) continue
+      if (w >= (n.value.role === 'sphere' ? 27 : 54) && w < 255) labels.push({ n, x, y, w, info })
       rendered++
     } else if (parent) drawObject(g, n, parent)
     if ((i >= 0 || w > 16 || !isThought(n)) && graph.byParent.has(n.id))
-      descend(n.id, c, i, level + 1)
+      descend(n.id, c, i, level + 1, [...lineage, n])
   }
   g.save()
   captions(g, labels, W, H)
