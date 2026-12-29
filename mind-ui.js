@@ -1,3 +1,4 @@
+import { initExplorer } from './explorer.js'
 import { crossTools, freshButton } from './board-ui.js'
 import { app, post } from './connection.js'
 import { invalidate, view, content } from './paint.js'
@@ -182,9 +183,11 @@ export function initMind() {
     el.title = title
     el.setAttribute('aria-label', title)
   }
-  set('map', icon('waypoints') + '<span>Roots 3D</span>', 'Roots 3D')
-  set('apps', icon('layers') + '<span>Mind index</span>', 'Mind index')
-  set('tour', icon('play') + '<span>Trace a path</span>', 'Trace a path')
+  initExplorer()
+  document.querySelector('.brand img').outerHTML = icon('infinity')
+  set('map', icon('box') + '<span>Depth</span>', 'Depth view (M)')
+  set('apps', icon('search') + '<span>Find</span>', 'Mind index')
+  set('tour', icon('route') + '<span>Guided tour</span>', 'Trace a path')
   $('prompt').placeholder =
     node('sea').value.unit === 'modules'
       ? 'Find a module, trace an import, draw…'
@@ -233,6 +236,13 @@ export function updateMind() {
     '<b></b><span>' + esc(text) + '</span>' + icon('chevron-right')
   )
   if (here.id === 'sea' || here.kind === 'canvas') $('lensInfo').innerHTML += freshButton()
+  if (here.id === 'sea')
+    $('lensInfo').innerHTML += btn(
+      'connections',
+      'share-2',
+      'Connections',
+      '<span>Connections</span>'
+    )
   const outgoing = content(here.id)
     .map((n) => [n, portalInfo(app.graph, n, path)])
     .find(([, i]) => i?.index >= 0)

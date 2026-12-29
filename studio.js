@@ -1,3 +1,4 @@
+import { connections } from './explorer.js'
 import { initBoards, crossTools, requestedCanvas } from './board-ui.js'
 import { copyOps, remapNode, isBoard, transferable } from './boards.js'
 import { stepNode, routeOf, via } from './paths.js'
@@ -72,6 +73,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 function close() {
   panel = ''
   $('panel').hidden = $('popover').hidden = true
+  app.clearHover?.()
 }
 function selected(key) {
   view.selected = key
@@ -198,6 +200,8 @@ function refresh() {
     view.camera = home()
   }
   refreshStory()
+  app.refreshConnections?.()
+  app.refreshDepth?.()
   app.freshness?.()
   if (
     !$('panel').hidden &&
@@ -672,6 +676,10 @@ async function action(key) {
       close()
       return showResearch(act === 'source' ? arg || view.space : null)
     }
+    if (act === 'connections') {
+      close()
+      return connections(arg)
+    }
     if (act === 'flight') {
       close()
       return traceFlight(arg, key.split(':')[2])
@@ -872,7 +880,12 @@ async function action(key) {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-do]')
   if (b) action(b.dataset.do).catch((e) => toast(e.message))
-  else if (e.target === canvas && panel !== 'inspect') close()
+  else if (e.target === canvas && app.pendingBundle) {
+    const key = app.pendingBundle
+    app.pendingBundle = null
+    close()
+    connections(key)
+  } else if (e.target === canvas && panel !== 'inspect') close()
 })
 document.addEventListener('keydown', (e) => {
   if ($('dialog').open || e.target.matches('input,textarea,select,[contenteditable]')) return

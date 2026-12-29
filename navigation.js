@@ -1,3 +1,4 @@
+import { animateFrames, interpolate } from './motion.js'
 import { isBoard, original, surface } from './boards.js'
 import { portalInfo, via, stepNode, routeOf } from './paths.js'
 import { isThought, mindGraph } from './neural.js'
@@ -14,6 +15,7 @@ export function interrupt() {
   flying = false
   target = null
   cancelAnimationFrame(job)
+  job = 0
   app.stopTour?.()
 }
 export function frame(n) {
@@ -44,6 +46,7 @@ export function frame(n) {
 export function jump(id, camera = frame(app.graph.get(id)), chain = null) {
   if (app.ready && surface(app.graph, view) !== surface(app.graph, { space: id, chain }))
     app.rememberBoard?.()
+  app.clearHover?.()
   view.chain = chain
 
   view.space = id
@@ -53,31 +56,31 @@ export function jump(id, camera = frame(app.graph.get(id)), chain = null) {
   app.changed()
   invalidate()
 }
-const ease = (t) => t * t * (3 - 2 * t)
 function animate(to, duration, code) {
   const a = view.camera
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) duration = 1
-  return new Promise((resolve) => {
-    const start = performance.now()
-    function tick(now) {
-      if (code !== generation) return resolve(false)
-      const t = ease(clamp((now - start) / duration, 0, 1))
-      const z = a.z * Math.pow(to.z / a.z, t)
-      const r = Math.abs(to.z - a.z) < 1e-6 ? t : (1 / z - 1 / a.z) / (1 / to.z - 1 / a.z)
-      view.camera = { x: a.x + (to.x - a.x) * r, y: a.y + (to.y - a.y) * r, z }
+  const ms = Math.max(duration, Math.abs(Math.log(to.z / a.z)) * 143)
+  return animateFrames(
+    ms,
+    () => code === generation,
+    (t) => {
+      view.camera = interpolate(a, to, t)
       invalidate()
-      if (t === 1) resolve(true)
-      else requestAnimationFrame(tick)
     }
-    requestAnimationFrame(tick)
-  })
+  )
 }
 export function visualPath() {
   return routeOf(app.graph, view)
 }
+const backPos = new Map()
 export function back() {
   const path = visualPath()
-  if (path.length > 1) return fly(path.at(-2).id, null, false, path.slice(1, -1).map(via))
+  if (path.length > 1)
+    return fly(
+      path.at(-2).id,
+      backPos.get(JSON.stringify(path.map(via))) || null,
+      false,
+      path.slice(1, -1).map(via)
+    )
 }
 export function enter(n, repeat = false) {
   const path = visualPath(),
@@ -92,7 +95,10 @@ export function enter(n, repeat = false) {
     !path.some((n) => n.via)
   )
     return fly(n.id)
-  return fly(stepNode(app.graph, n).id, null, false, [...visualPath().slice(1).map(via), n.id])
+  const key = JSON.stringify([...path.map(via), n.id])
+  if (backPos.size >= 80) backPos.delete(backPos.keys().next().value)
+  backPos.set(key, { ...view.camera })
+  return fly(stepNode(app.graph, n).id, null, false, [...path.slice(1).map(via), n.id])
 }
 async function travel(id, camera, tour, chain, code) {
   const a = visualPath()
@@ -260,27 +266,35 @@ export function zoom(factor, x = size().W / 2, y = size().H / 2, instant = false
   const z = clamp(c.z * factor, view.space === 'sea' ? 0.07 : 0.05, 1000000),
     k = z / c.z
   target = { x: math.anchor(c.x, focus.x, k), y: math.anchor(c.y, focus.y, k), z }
-  cancelAnimationFrame(job)
-  function update() {
-    if (!target) return
-    const old = view.camera
-    const f = instant || Math.abs(Math.log(target.z / old.z)) < 0.001 ? 1 : 0.32
-    const z = old.z * Math.pow(target.z / old.z, f)
-    const r =
-      Math.abs(old.z - target.z) < 1e-10 ? f : (1 / z - 1 / old.z) / (1 / target.z - 1 / old.z)
-    const c = {
-      x: old.x + r * (target.x - old.x),
-      y: old.y + r * (target.y - old.y),
-      z,
-    }
-    view.camera = c
-    const before = visualPath().at(-1)
-    if (cross(c, k)) target = convert(target, k > 1 ? visualPath().at(-1) : before, k > 1)
-    if (f === 1) {
-      target = null
-      if (!instant) settlePan()
-    } else job = requestAnimationFrame(update)
-    invalidate()
+  if (instant) {
+    cancelAnimationFrame(job)
+    job = 0
+    updateZoom(0, true)
+  } else if (!job) {
+    last = performance.now() - 8
+    job = requestAnimationFrame(updateZoom)
   }
-  update()
+}
+let last = 0
+function updateZoom(now, instant = false) {
+  job = 0
+  if (!target) return
+  const old = view.camera
+  const remaining = Math.log(target.z / old.z)
+  const dt = clamp(now - last, 4, 32)
+  last = now
+  const f =
+    instant || Math.abs(remaining) < 0.001
+      ? 1
+      : Math.min(1 - Math.exp(-dt / 47), (dt * 0.008) / Math.abs(remaining))
+  const c = interpolate(old, target, f)
+  view.camera = c
+  const before = visualPath().at(-1)
+  const inward = remaining > 0
+  if (cross(c, c.z / old.z)) target = convert(target, inward ? visualPath().at(-1) : before, inward)
+  if (f === 1) {
+    target = null
+    if (!instant) settlePan()
+  } else job = requestAnimationFrame(updateZoom)
+  invalidate()
 }

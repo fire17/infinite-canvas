@@ -5,15 +5,15 @@ export const isThought = (n) =>
   n?.kind === 'imprint' || n?.kind === 'thought' || n?.kind === 'gateway'
 export const mindGraph = (g) => g.get('sea')?.theme === 'mind'
 const palettes = [
-  '#83c4aa',
-  '#ebaf7b',
-  '#d6be83',
-  '#c5add5',
-  '#7dbbd0',
-  '#d9907b',
-  '#9abcbd',
-  '#b9c989',
-  '#9eb0d4',
+  '#a596ff',
+  '#49dcc5',
+  '#ffc274',
+  '#f19bd7',
+  '#69bfff',
+  '#ff906f',
+  '#7bddd6',
+  '#adcf72',
+  '#88a6ff',
 ]
 const sectors = [
   ['mind', 'Galactic Mind', 0, 0, 342, ['mind', 'autonomy', 'memory']],

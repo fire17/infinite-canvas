@@ -69,7 +69,7 @@ export function resize() {
   ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(6500000 / (W * H)))
   scale = Math.min(
     W / (H > W * 1.15 ? (app.ready && mindGraph(app.graph) ? 1510 : 840) : 1500),
-    H / 870
+    H / (app.ready && mindGraph(app.graph) ? 980 : 870)
   )
   canvas.width = Math.round(W * ratio)
   canvas.height = Math.round(H * ratio)
@@ -180,8 +180,14 @@ function building(g, n) {
   g.restore()
 }
 export function drawObject(g, n, c) {
-  const { x, y } = pixel(n, c),
-    s = scale * c.z,
+  // Canvas implementations can round the translation and scale separately
+  // to float32. At extreme magnification keep a few guard bits for the
+  // product, then project both terms with exactly the same factor.
+  const exact = scale * c.z
+  const quantum = 2 ** (Math.floor(Math.log2(exact)) - 18)
+  const s = exact > 32768 ? Math.round(exact / quantum) * quantum : exact
+  const x = W / 2 + (n.x - c.x) * s,
+    y = H / 2 + (n.y - c.y) * s,
     w = n.w,
     h = n.h
   if (!math.visible(x, y, w * s, h * s, W, H)) return
